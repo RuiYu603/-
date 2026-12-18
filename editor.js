@@ -15,6 +15,9 @@
   const photoList = document.getElementById('photo-list');
   const photoCount = document.getElementById('photo-count');
   const photoFeedback = document.getElementById('photo-feedback');
+  const photoViewer = document.getElementById('photo-viewer');
+  const photoViewerImage = document.getElementById('photo-viewer-image');
+  const closePhotoViewer = document.getElementById('close-photo-viewer');
   const addPhotos = document.getElementById('add-photos');
   const photos = [];
   const photoLimit = 6;
@@ -67,9 +70,15 @@
     photoList.hidden = photos.length === 0;
     photoList.replaceChildren(...photos.map((photo, index) => {
       const row = document.createElement('li');
+      const preview = document.createElement('button');
+      preview.type = 'button';
+      preview.className = 'photo-preview';
+      preview.setAttribute('aria-label', '放大查看 ' + photo.name);
       const thumb = document.createElement('img');
       thumb.src = photo.src;
       thumb.alt = '';
+      preview.append(thumb);
+      preview.addEventListener('click', () => openPhotoViewer(photo));
       const name = document.createElement('span');
       name.className = 'photo-name';
       name.textContent = name.title = photo.name;
@@ -84,10 +93,32 @@
         renderPhotoList();
         (photoList.children[index]?.lastElementChild || addPhotos).focus();
       });
-      row.append(thumb, name, remove);
+      row.append(preview, name, remove);
       return row;
     }));
   }
+
+  function openPhotoViewer(photo) {
+    photoViewerImage.src = photo.src;
+    photoViewerImage.alt = photo.name;
+    photoViewer.hidden = false;
+    document.body.classList.add('photo-viewer-open');
+    closePhotoViewer.focus();
+  }
+
+  function hidePhotoViewer() {
+    photoViewer.hidden = true;
+    photoViewerImage.removeAttribute('src');
+    document.body.classList.remove('photo-viewer-open');
+  }
+
+  closePhotoViewer.addEventListener('click', hidePhotoViewer);
+  photoViewer.addEventListener('click', event => {
+    if (event.target === photoViewer) hidePhotoViewer();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !photoViewer.hidden) hidePhotoViewer();
+  });
 
   async function readPhoto(file) {
     const url = URL.createObjectURL(file);
