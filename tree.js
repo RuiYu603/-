@@ -396,9 +396,9 @@
         float delay = h * 0.61 + spec.z * 0.10;
         float gather = smoothstep(delay, delay + 0.25, birth);
         point = mix(origin, position, gather);
-        float curl = (1.0 - gather) * (1.7 + fract(phase) * 0.6) + turn;
+        float curl = (1.0 - gather) * (realisticTheme ? 7.23 : (1.7 + fract(phase) * 0.6)) + turn;
         point.xz = rotation(curl) * point.xz;
-        point.y += 0.24 * sin(gather * 3.1415927);
+        point.y += (realisticTheme ? 0.34 : 0.24) * sin(gather * 3.1415927);
         point.y += motion * gather * 0.042 * sin(time * 1.6 + phase);
         float release = smoothstep(delay, delay + 0.10, birth);
         opacity *= release * mix(0.58, 1.10, gather);
@@ -1494,13 +1494,15 @@
     material.transparent = true;
     material.depthWrite = false;
   }
-  const giftBurstCount = count(760, 420);
+  const giftBurstCount = realisticTheme ? count(1100, 620) : count(760, 420);
   const giftBurstGeometry = new THREE.BufferGeometry();
   const giftBurstPositions = new Float32Array(giftBurstCount * 3);
   const giftBurstColors = new Float32Array(giftBurstCount * 3);
   const giftBurstOrigins = [];
   const giftBurstVelocities = [];
-  const giftBurstPalette = [0xffd6e8, 0xfff1f6, 0xf6c66f, 0xffffff, 0xe58ab5].map(color => new THREE.Color(color));
+  const giftBurstPalette = (realisticTheme
+    ? [0x2b7545, 0x55a86a, 0xffd06f, 0xb51f32, 0xfff0d0]
+    : [0xffd6e8, 0xfff1f6, 0xf6c66f, 0xffffff, 0xe58ab5]).map(color => new THREE.Color(color));
   for (let i = 0; i < giftBurstCount; i++) {
     const face = Math.floor(Math.random() * 6);
     const x = offset(0.82), y = 0.06 + Math.random() * 0.62, z = offset(0.82);
@@ -1565,19 +1567,32 @@
           velocity.clone().applyQuaternion(gift.quaternion).multiplyScalar(gift.scale.x));
         giftBurstStarted = true;
       }
-      const age = THREE.MathUtils.clamp((elapsed - dissolveStart) / (dissolveEnd - dissolveStart), 0, 1);
+      const burstDuration = realisticTheme ? GATHER_END - dissolveStart : dissolveEnd - dissolveStart;
+      const age = THREE.MathUtils.clamp((elapsed - dissolveStart) / burstDuration, 0, 1);
       const positions = giftBurstGeometry.attributes.position.array;
       for (let i = 0; i < giftBurstCount; i++) {
         const origin = giftBurstWorldOrigins[i];
         const velocity = giftBurstWorldVelocities[i];
-        const t = age * (0.92 + (i % 13) * 0.012);
         const j = i * 3;
-        positions[j] = origin.x + velocity.x * t;
-        positions[j + 1] = origin.y + velocity.y * t - 0.42 * t * t;
-        positions[j + 2] = origin.z + velocity.z * t;
+        if (realisticTheme) {
+          // Green, red and gold particles orbit the emerging tree, then rain down to the floor.
+          const startRadius = Math.hypot(origin.x, origin.z);
+          const startAngle = Math.atan2(origin.z, origin.x);
+          const orbit = THREE.MathUtils.smoothstep(age, 0, 0.55);
+          const angle = startAngle + orbit * TAU * 1.12 + (i % 19) * 0.018;
+          const radius = startRadius + 1.68 * Math.sin(Math.PI * age);
+          positions[j] = Math.cos(angle) * radius;
+          positions[j + 1] = origin.y + 2.02 * Math.sin(Math.PI * age) - 0.22 * age;
+          positions[j + 2] = Math.sin(angle) * radius;
+        } else {
+          const t = age * (0.92 + (i % 13) * 0.012);
+          positions[j] = origin.x + velocity.x * t;
+          positions[j + 1] = origin.y + velocity.y * t - 0.42 * t * t;
+          positions[j + 2] = origin.z + velocity.z * t;
+        }
       }
       giftBurstGeometry.attributes.position.needsUpdate = true;
-      giftBurstMaterial.opacity = (1 - age) * 0.94;
+      giftBurstMaterial.opacity = realisticTheme ? (1 - THREE.MathUtils.smoothstep(age, 0.72, 1)) * 0.94 : (1 - age) * 0.94;
       giftBurstMaterial.size = 0.025 + (1 - age) * 0.035;
       giftBurst.visible = age < 1;
     } else giftBurst.visible = false;
