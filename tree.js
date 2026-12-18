@@ -314,7 +314,7 @@
     uniform float pixelScale, scale, layer, particleZoom, brushActive;
     uniform vec2 screenSize;
     uniform vec3 pink, heart;
-    uniform bool festiveTheme, auroraTheme;
+    uniform bool festiveTheme, auroraTheme, realisticTheme;
     uniform sampler2D brush;
     varying vec3 particleColor;
     varying float opacity, style, angle;
@@ -749,7 +749,7 @@
     const material = new THREE.ShaderMaterial({
       uniforms: {
         time: clock, elapsed: intro, scale: pointScale, pixelScale, motion, sceneYaw, screenSize, particleZoom, brush, brushActive,
-        layer: { value: layer }, pink: { value: PINK }, heart: { value: HEART }, themeTint, festiveTheme, auroraTheme
+        layer: { value: layer }, pink: { value: PINK }, heart: { value: HEART }, themeTint, festiveTheme, auroraTheme, realisticTheme: { value: realisticTheme }
       },
       vertexShader,
       fragmentShader,
