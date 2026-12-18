@@ -47,7 +47,7 @@
   const ready = fireworks?.ready ?? silver?.timing.ready ?? END;
   const silverTiming = silver?.timing ?? { launch: START, summit: APEX, chase: COLORS_END, beadTravel: 1 };
   const silverTime = name => silverTiming[name].toFixed(2);
-  const PINK = new THREE.Color(0xff9ed2);
+  const PINK = new THREE.Color(document.documentElement.dataset.treeTheme === 'pine' ? 0x8bd9a0 : 0xff9ed2);
   const HEART = new THREE.Color(0xffa9d3);
   const themes = new Map([['gold', 0xffac45], ['ice', 0x67cbff], ['pine', 0x58e798]]);
   const themeName = document.documentElement.dataset.treeTheme;
@@ -63,7 +63,9 @@
     const luminance = r * 0.2126 + g * 0.7152 + b * 0.0722;
     themeTint.value.set(r, g, b).divideScalar(luminance);
   }
-  const leaves = [0xffc1e3, 0xffd3ea, 0xffe5f2, 0xf3bada, 0xf5aed7, 0xeccbea]
+  const leaves = (themeName === 'pine'
+    ? [0x123f2c, 0x185438, 0x216b43, 0x2b8050, 0x397e50, 0x4b9860]
+    : [0xffc1e3, 0xffd3ea, 0xffe5f2, 0xf3bada, 0xf5aed7, 0xeccbea])
     .map(hex => new THREE.Color(hex));
   const ornaments = [0xb5e9ff, 0xc4f8e5, 0xe1caff, 0xffd7a2, 0xffa9ca, 0xf4e6ff]
     .map(hex => new THREE.Color(hex));
@@ -416,6 +418,11 @@
         vec3 pearl = mix(tint, vec3(1.13, 0.94, 1.04), 0.66 * (0.31 + rim * surface * 0.69));
         vec3 finalShade = mix(vec3(0.25, 0.075, 0.17), pearl, shade);
         finalShade += vec3(0.46, 0.41, 0.45) * (fleck + rim * surface * 0.29);
+        if (themeTint.g > themeTint.r * 1.15) {
+          pinkShade = mix(vec3(0.012, 0.055, 0.031), vec3(0.10, 0.31, 0.17), shade);
+          finalShade = mix(vec3(0.008, 0.035, 0.022), vec3(0.19, 0.43, 0.25), shade);
+          finalShade += vec3(0.12, 0.20, 0.12) * (fleck + rim * surface * 0.29);
+        }
         finalShade += vec3(0.40, 0.13, 0.24) * band * mix(0.33, 0.82, rim);
         particleColor = mix(pinkShade, finalShade, colored)
           + vec3(0.82, 0.55, 0.73) * crest * surface * (0.38 + rim * 0.62)
@@ -736,7 +743,7 @@
     return points;
   }
 
-  const branchColor = new THREE.Color(0xfff0f8);
+  const branchColor = new THREE.Color(themeName === 'pine' ? 0xc4e8c9 : 0xfff0f8);
 
   const meteor = nonHeartTemplate ? null : addLayer(1, 610, i => {
     if (i < 4) {
@@ -1460,6 +1467,44 @@
   giftGlow.position.set(0, 0.48, IMPACT_Z);
   scene.add(giftGlow);
   gift.traverse(object => object.layers.set(1));
+  // Gift-box surfaces break into warm, independent light particles after the lid opens.
+  for (const material of [wrapping, lining, satin]) {
+    material.transparent = true;
+    material.depthWrite = false;
+  }
+  const giftBurstCount = count(760, 420);
+  const giftBurstGeometry = new THREE.BufferGeometry();
+  const giftBurstPositions = new Float32Array(giftBurstCount * 3);
+  const giftBurstColors = new Float32Array(giftBurstCount * 3);
+  const giftBurstOrigins = [];
+  const giftBurstVelocities = [];
+  const giftBurstPalette = [0xffd6e8, 0xfff1f6, 0xf6c66f, 0xffffff, 0xe58ab5].map(color => new THREE.Color(color));
+  for (let i = 0; i < giftBurstCount; i++) {
+    const face = Math.floor(Math.random() * 6);
+    const x = offset(0.82), y = 0.06 + Math.random() * 0.62, z = offset(0.82);
+    const point = face === 0 ? [x, 0.68, z] : face === 1 ? [x, 0.03, z]
+      : face === 2 ? [0.41, y, z] : face === 3 ? [-0.41, y, z]
+      : face === 4 ? [x, y, 0.41] : [x, y, -0.41];
+    giftBurstOrigins.push(new THREE.Vector3(...point));
+    const direction = new THREE.Vector3(point[0] + offset(0.35), 0.45 + Math.random(), point[2] + offset(0.35)).normalize();
+    giftBurstVelocities.push(direction.multiplyScalar(0.55 + Math.random() * 1.65));
+    const color = giftBurstPalette[Math.floor(Math.random() * giftBurstPalette.length)];
+    giftBurstColors.set([color.r, color.g, color.b], i * 3);
+  }
+  giftBurstGeometry.setAttribute('position', new THREE.BufferAttribute(giftBurstPositions, 3));
+  giftBurstGeometry.setAttribute('color', new THREE.BufferAttribute(giftBurstColors, 3));
+  const giftBurstMaterial = new THREE.PointsMaterial({
+    size: 0.052, vertexColors: true, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+  });
+  const giftBurst = new THREE.Points(giftBurstGeometry, giftBurstMaterial);
+  giftBurst.frustumCulled = false;
+  giftBurst.layers.set(1);
+  giftBurst.visible = false;
+  scene.add(giftBurst);
+  let giftBurstStarted = false;
+  let giftBurstWorldOrigins = [];
+  let giftBurstWorldVelocities = [];
   scene.traverse(object => {
     if (object.isLight) object.layers.enable(1);
   });
@@ -1479,13 +1524,41 @@
     const glowFade = smooth(elapsed, START + 0.34, START + 1.21);
     const settle = smooth(elapsed, START + 0.88, IMPACT - 0.38);
     const entrance = smooth(elapsed, 0, 0.38);
-    gift.visible = entrance > 0.001;
+    const dissolveStart = START + 0.22;
+    const dissolveEnd = START + 1.52;
+    const dissolve = smooth(elapsed, dissolveStart, dissolveEnd);
+    gift.visible = entrance > 0.001 && dissolve < 0.985;
     gift.scale.setScalar(entrance * THREE.MathUtils.lerp(1, 0.53, settle));
     lid.rotation.x = -open * 1.82;
     gift.rotation.y = -0.29 - sceneYaw.value;
     wrapping.color.lerpColors(initialWrapping, restingWrapping, settle);
     satin.color.lerpColors(initialSatin, restingSatin, settle);
+    wrapping.opacity = lining.opacity = satin.opacity = 1 - dissolve;
     giftGlow.intensity = 2.8 * open * (1 - glowFade) + 0.05 * settle;
+    if (elapsed >= dissolveStart) {
+      if (!giftBurstStarted) {
+        gift.updateMatrixWorld(true);
+        giftBurstWorldOrigins = giftBurstOrigins.map(point => point.clone().applyMatrix4(gift.matrixWorld));
+        giftBurstWorldVelocities = giftBurstVelocities.map(velocity =>
+          velocity.clone().applyQuaternion(gift.quaternion).multiplyScalar(gift.scale.x));
+        giftBurstStarted = true;
+      }
+      const age = THREE.MathUtils.clamp((elapsed - dissolveStart) / (dissolveEnd - dissolveStart), 0, 1);
+      const positions = giftBurstGeometry.attributes.position.array;
+      for (let i = 0; i < giftBurstCount; i++) {
+        const origin = giftBurstWorldOrigins[i];
+        const velocity = giftBurstWorldVelocities[i];
+        const t = age * (0.92 + (i % 13) * 0.012);
+        const j = i * 3;
+        positions[j] = origin.x + velocity.x * t;
+        positions[j + 1] = origin.y + velocity.y * t - 0.42 * t * t;
+        positions[j + 2] = origin.z + velocity.z * t;
+      }
+      giftBurstGeometry.attributes.position.needsUpdate = true;
+      giftBurstMaterial.opacity = (1 - age) * 0.94;
+      giftBurstMaterial.size = 0.025 + (1 - age) * 0.035;
+      giftBurst.visible = age < 1;
+    } else giftBurst.visible = false;
   }
 
   function animateHeartPhotos(elapsed) {
