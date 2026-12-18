@@ -157,9 +157,23 @@
       assetsRequest = new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = 'editor-assets.js';
-        script.onload = () => {
-          if (window.noelExportAssets?.scene) resolve(window.noelExportAssets);
-          else reject(new Error('作品资源包格式有误。'));
+        script.onload = async () => {
+          if (!window.noelExportAssets?.scene) {
+            reject(new Error('作品资源包格式有误。'));
+            return;
+          }
+          // On the hosted editor, use the current tree.js source instead of a stale bundled copy.
+          if (location.protocol !== 'file:') {
+            try {
+              const response = await fetch(new URL('tree.js', document.baseURI), { cache: 'no-store' });
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              window.noelExportAssets.scripts['tree.js'] = await response.text();
+            } catch (error) {
+              reject(new Error('无法读取最新圣诞树脚本，请刷新页面后重试。'));
+              return;
+            }
+          }
+          resolve(window.noelExportAssets);
         };
         script.onerror = () => reject(new Error('找不到作品资源包，请保留项目文件夹中的文件。'));
         document.head.append(script);
