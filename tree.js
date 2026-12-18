@@ -766,6 +766,94 @@
 
   const branchColor = new THREE.Color(realisticTheme ? 0x76543a : themeName === 'pine' ? 0xc4e8c9 : 0xfff0f8);
 
+  // A dedicated evergreen model for the realistic theme: layered boughs,
+  // individually-instanced needle sprays, a trunk and warm red/gold ornaments.
+  const realisticTree = new THREE.Group();
+  realisticTree.visible = false;
+  realisticTree.position.set(0, TREE_BOTTOM, 0);
+  scene.add(realisticTree);
+  if (realisticTheme) {
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.105, 0.16, 4.45, 9),
+      new THREE.MeshStandardMaterial({ color: 0x60432d, roughness: 0.96 })
+    );
+    trunk.position.y = 2.15;
+    realisticTree.add(trunk);
+
+    const deepPine = new THREE.MeshStandardMaterial({ color: 0x092b19, roughness: 0.94, side: THREE.DoubleSide });
+    const midPine = new THREE.MeshStandardMaterial({ color: 0x14502d, roughness: 0.9, side: THREE.DoubleSide });
+    const lightPine = new THREE.MeshStandardMaterial({ color: 0x28683b, roughness: 0.86, side: THREE.DoubleSide });
+    const tiers = [
+      { y: 0.48, h: 1.28, r: 2.05 },
+      { y: 1.08, h: 1.20, r: 1.78 },
+      { y: 1.70, h: 1.12, r: 1.48 },
+      { y: 2.30, h: 1.02, r: 1.18 },
+      { y: 2.88, h: 0.94, r: 0.88 },
+      { y: 3.43, h: 0.84, r: 0.59 },
+      { y: 3.92, h: 0.72, r: 0.34 }
+    ];
+    tiers.forEach((tier, index) => {
+      const bough = new THREE.Mesh(
+        new THREE.ConeGeometry(tier.r, tier.h, 18, 2, false),
+        index % 3 === 0 ? deepPine : index % 3 === 1 ? midPine : lightPine
+      );
+      bough.position.y = tier.y + tier.h * 0.48;
+      realisticTree.add(bough);
+    });
+
+    const needleGeometry = new THREE.ConeGeometry(0.052, 0.66, 5, 1);
+    needleGeometry.translate(0, 0.30, 0);
+    const needleMaterial = new THREE.MeshStandardMaterial({
+      color: 0x1b6338, roughness: 0.78, metalness: 0.02
+    });
+    const needleCount = mobileQuality ? 420 : 760;
+    const needles = new THREE.InstancedMesh(needleGeometry, needleMaterial, needleCount);
+    const dummy = new THREE.Object3D();
+    const axis = new THREE.Vector3(0, 1, 0);
+    let n = 0;
+    for (let i = 0; i < needleCount; i++) {
+      const tier = tiers[Math.floor(Math.random() * tiers.length)];
+      const angle = Math.random() * TAU;
+      const radial = tier.r * (0.50 + Math.random() * 0.48);
+      const y = tier.y + Math.random() * tier.h * 0.58;
+      const direction = new THREE.Vector3(
+        Math.cos(angle) * (0.70 + Math.random() * 0.48),
+        -0.18 - Math.random() * 0.58,
+        Math.sin(angle) * (0.70 + Math.random() * 0.48)
+      ).normalize();
+      dummy.position.set(Math.cos(angle) * radial, y, Math.sin(angle) * radial);
+      dummy.quaternion.setFromUnitVectors(axis, direction);
+      dummy.rotation.y += Math.random() * 0.45;
+      const scale = 0.62 + Math.random() * 0.72;
+      dummy.scale.set(scale, scale, scale);
+      dummy.updateMatrix();
+      needles.setMatrixAt(n++, dummy.matrix);
+    }
+    needles.instanceMatrix.needsUpdate = true;
+    realisticTree.add(needles);
+
+    const ornamentMaterials = [
+      new THREE.MeshStandardMaterial({ color: 0xb51f32, metalness: 0.68, roughness: 0.23, emissive: 0x31050a }),
+      new THREE.MeshStandardMaterial({ color: 0xe9bd73, metalness: 0.82, roughness: 0.19, emissive: 0x39220a }),
+      new THREE.MeshStandardMaterial({ color: 0xffe7bd, metalness: 0.46, roughness: 0.22, emissive: 0x39220a })
+    ];
+    const baubleGeometry = new THREE.SphereGeometry(0.095, 12, 10);
+    for (let i = 0; i < 34; i++) {
+      const tier = tiers[Math.floor(Math.random() * tiers.length)];
+      const angle = i * 2.399963;
+      const radius = tier.r * (0.77 + Math.random() * 0.16);
+      const bauble = new THREE.Mesh(baubleGeometry, ornamentMaterials[i % ornamentMaterials.length]);
+      bauble.position.set(Math.cos(angle) * radius, tier.y + 0.25 + Math.random() * tier.h * 0.38, Math.sin(angle) * radius);
+      realisticTree.add(bauble);
+    }
+    const star = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.55 })
+    );
+    star.position.y = 4.83;
+    realisticTree.add(star);
+  }
+
   const meteor = nonHeartTemplate ? null : addLayer(1, 610, i => {
     if (i < 4) {
       return { point: [0, 0, 0], size: [128, 53, 36, 21][i], style: [4, 2, 3, 0][i], sequence: 0 };
@@ -1724,6 +1812,12 @@
       return;
     }
     animateGift(elapsed);
+    if (realisticTheme) {
+      const treeReveal = THREE.MathUtils.smoothstep(elapsed, GATHER_START + 0.12, GATHER_END + 0.30);
+      realisticTree.visible = treeReveal > 0.001;
+      realisticTree.scale.setScalar(Math.max(0.001, treeReveal));
+      realisticTree.rotation.y = sceneYaw.value * 0.16;
+    }
     if (heartPhotos.length) animateHeartPhotos(elapsed);
     meteor.visible = elapsed >= START && elapsed < IMPACT + 0.36;
     impact.visible = elapsed >= IMPACT && elapsed < IMPACT + 1.1;
