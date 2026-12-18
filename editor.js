@@ -165,11 +165,15 @@
           // On the hosted editor, use the current tree.js source instead of a stale bundled copy.
           if (location.protocol !== 'file:') {
             try {
-              const response = await fetch(new URL('tree.js', document.baseURI), { cache: 'no-store' });
-              if (!response.ok) throw new Error('HTTP ' + response.status);
-              window.noelExportAssets.scripts['tree.js'] = await response.text();
+              const [treeResponse, sceneResponse] = await Promise.all([
+                fetch(new URL('tree.js', document.baseURI), { cache: 'no-store' }),
+                fetch(new URL('scene.html', document.baseURI), { cache: 'no-store' })
+              ]);
+              if (!treeResponse.ok || !sceneResponse.ok) throw new Error('HTTP ' + treeResponse.status + '/' + sceneResponse.status);
+              window.noelExportAssets.scripts['tree.js'] = await treeResponse.text();
+              window.noelExportAssets.scene = await sceneResponse.text();
             } catch (error) {
-              reject(new Error('无法读取最新圣诞树脚本，请刷新页面后重试。'));
+              reject(new Error('无法读取最新圣诞树资源，请刷新页面后重试。'));
               return;
             }
           }
