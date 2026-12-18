@@ -12,6 +12,18 @@
     --pink-soft:#ffc2da;
     --white:#fff5f9;
   }
+  :root[data-tree-theme="aurora"]{
+    --bg:#030b19;
+    --pink:#68f0d0;
+    --pink-soft:#c1fff0;
+    --white:#efffff;
+  }
+  :root[data-tree-theme="realistic"]{
+    --bg:#050b08;
+    --pink:#e6c27a;
+    --pink-soft:#fff0c7;
+    --white:#f5f3e8;
+  }
   *{margin:0;padding:0;box-sizing:border-box;}
   html,body{height:100%;}
   body{
@@ -31,6 +43,8 @@
   [data-tree-template="fireworks"][data-tree-theme="ice"]{--pink:#83caff;--pink-soft:#c4e7ff;}
   [data-tree-template="fireworks"][data-tree-theme="pine"]{--pink:#70cf9a;--pink-soft:#b3f5d0;}
   [data-tree-template="fireworks"][data-tree-theme="festive"]{--pink:#bdadff;--pink-soft:#ffdda2;}
+  [data-tree-template="fireworks"][data-tree-theme="aurora"]{--pink:#66e9d0;--pink-soft:#c5fff1;}
+  [data-tree-template="fireworks"][data-tree-theme="realistic"]{--pink:#e4c17b;--pink-soft:#fff0c9;}
   [data-tree-template="fireworks"] #sky{filter:sepia(.72);opacity:.66;}
   #sound-toggle{
     position:fixed;
