@@ -907,6 +907,13 @@
       realisticTree.add(lamp);
     }
 
+    const leaderShoot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.065, 0.96, 7),
+      branchMaterial
+    );
+    leaderShoot.position.y = 4.25;
+    realisticTree.add(leaderShoot);
+
     const star = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.25, 1),
       new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.72 })
