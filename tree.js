@@ -49,7 +49,7 @@
   const silverTime = name => silverTiming[name].toFixed(2);
   const PINK = new THREE.Color(document.documentElement.dataset.treeTheme === 'pine' ? 0x8bd9a0 : 0xff9ed2);
   const HEART = new THREE.Color(0xffa9d3);
-  const themes = new Map([['gold', 0xffac45], ['ice', 0x67cbff], ['pine', 0x58e798], ['aurora', 0x63e7d7]]);
+  const themes = new Map([['gold', 0xffac45], ['ice', 0x67cbff], ['pine', 0x58e798], ['aurora', 0x63e7d7], ['realistic', 0x3f8f54]]);
   const realisticTheme = themeName === 'realistic';
   const auroraTheme = { value: themeName === 'aurora' };
   const themeName = document.documentElement.dataset.treeTheme;
@@ -428,6 +428,11 @@
           pinkShade = mix(vec3(0.012, 0.055, 0.031), vec3(0.10, 0.31, 0.17), shade);
           finalShade = mix(vec3(0.008, 0.035, 0.022), vec3(0.19, 0.43, 0.25), shade);
           finalShade += vec3(0.12, 0.20, 0.12) * (fleck + rim * surface * 0.29);
+        }
+        if (themeTint.b > themeTint.r * 1.25) {
+          pinkShade = mix(vec3(0.008, 0.035, 0.10), vec3(0.025, 0.22, 0.37), shade);
+          finalShade = mix(vec3(0.006, 0.018, 0.065), vec3(0.055, 0.31, 0.43), shade);
+          finalShade += vec3(0.08, 0.17, 0.23) * (fleck + rim * surface * 0.29);
         }
         finalShade += vec3(0.40, 0.13, 0.24) * band * mix(0.33, 0.82, rim);
         particleColor = mix(pinkShade, finalShade, colored)
