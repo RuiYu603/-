@@ -766,89 +766,150 @@
 
   const branchColor = new THREE.Color(realisticTheme ? 0x76543a : themeName === 'pine' ? 0xc4e8c9 : 0xfff0f8);
 
-  // A dedicated evergreen model for the realistic theme: layered boughs,
-  // individually-instanced needle sprays, a trunk and warm red/gold ornaments.
+  // A layered evergreen with visible radial boughs, secondary twigs and dense needle sprays.
   const realisticTree = new THREE.Group();
   realisticTree.visible = false;
   realisticTree.position.set(0, TREE_BOTTOM, 0);
   scene.add(realisticTree);
   if (realisticTheme) {
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.105, 0.16, 4.45, 9),
-      new THREE.MeshStandardMaterial({ color: 0x60432d, roughness: 0.96 })
-    );
-    trunk.position.y = 2.15;
+    const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x60432d, roughness: 0.96 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.16, 4.48, 10), trunkMaterial);
+    trunk.position.y = 2.18;
     realisticTree.add(trunk);
 
-    const deepPine = new THREE.MeshStandardMaterial({ color: 0x092b19, roughness: 0.94, side: THREE.DoubleSide });
-    const midPine = new THREE.MeshStandardMaterial({ color: 0x14502d, roughness: 0.9, side: THREE.DoubleSide });
-    const lightPine = new THREE.MeshStandardMaterial({ color: 0x28683b, roughness: 0.86, side: THREE.DoubleSide });
+    const deepPine = new THREE.MeshStandardMaterial({ color: 0x082719, roughness: 0.96, side: THREE.DoubleSide });
+    const midPine = new THREE.MeshStandardMaterial({ color: 0x10452a, roughness: 0.92, side: THREE.DoubleSide });
+    const lightPine = new THREE.MeshStandardMaterial({ color: 0x23633a, roughness: 0.88, side: THREE.DoubleSide });
     const tiers = [
-      { y: 0.48, h: 1.28, r: 2.05 },
-      { y: 1.08, h: 1.20, r: 1.78 },
-      { y: 1.70, h: 1.12, r: 1.48 },
-      { y: 2.30, h: 1.02, r: 1.18 },
-      { y: 2.88, h: 0.94, r: 0.88 },
-      { y: 3.43, h: 0.84, r: 0.59 },
-      { y: 3.92, h: 0.72, r: 0.34 }
+      { y: 0.08, h: 1.30, r: 2.08, branches: 28 },
+      { y: 0.66, h: 1.24, r: 1.82, branches: 26 },
+      { y: 1.25, h: 1.17, r: 1.54, branches: 24 },
+      { y: 1.84, h: 1.08, r: 1.25, branches: 22 },
+      { y: 2.40, h: 0.98, r: 0.96, branches: 20 },
+      { y: 2.94, h: 0.88, r: 0.68, branches: 18 },
+      { y: 3.43, h: 0.78, r: 0.42, branches: 16 }
     ];
+
+    // Dark, irregular inner foliage gives the tree volume without a smooth cone silhouette.
     tiers.forEach((tier, index) => {
-      const bough = new THREE.Mesh(
-        new THREE.ConeGeometry(tier.r, tier.h, 18, 2, false),
+      const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(tier.r * 0.88, tier.h * 0.92, 11, 2, false),
         index % 3 === 0 ? deepPine : index % 3 === 1 ? midPine : lightPine
       );
-      bough.position.y = tier.y + tier.h * 0.48;
-      realisticTree.add(bough);
+      crown.position.y = tier.y + tier.h * 0.43;
+      crown.rotation.y = index * 0.37;
+      realisticTree.add(crown);
     });
 
-    const needleGeometry = new THREE.ConeGeometry(0.052, 0.66, 5, 1);
-    needleGeometry.translate(0, 0.30, 0);
-    const needleMaterial = new THREE.MeshStandardMaterial({
-      color: 0x1b6338, roughness: 0.78, metalness: 0.02
-    });
-    const needleCount = mobileQuality ? 420 : 760;
+    const branchGeometry = new THREE.CylinderGeometry(0.012, 0.052, 1, 5, 1);
+    const branchMaterial = new THREE.MeshStandardMaterial({ color: 0x315b36, roughness: 0.92 });
+    const branchCount = tiers.reduce((sum, tier) => sum + tier.branches, 0);
+    const branches = new THREE.InstancedMesh(branchGeometry, branchMaterial, branchCount);
+    const twigGeometry = new THREE.CylinderGeometry(0.006, 0.022, 1, 4, 1);
+    const twigMaterial = new THREE.MeshStandardMaterial({ color: 0x285333, roughness: 0.94 });
+    const twigCount = branchCount * 3;
+    const twigs = new THREE.InstancedMesh(twigGeometry, twigMaterial, twigCount);
+    const needleGeometry = new THREE.ConeGeometry(0.026, 0.43, 5, 1);
+    needleGeometry.translate(0, 0.20, 0);
+    const needleMaterial = new THREE.MeshStandardMaterial({ color: 0x1b6338, roughness: 0.84 });
+    const needleCount = count(1900, 950);
     const needles = new THREE.InstancedMesh(needleGeometry, needleMaterial, needleCount);
     const dummy = new THREE.Object3D();
-    const axis = new THREE.Vector3(0, 1, 0);
-    let n = 0;
-    for (let i = 0; i < needleCount; i++) {
-      const tier = tiers[Math.floor(Math.random() * tiers.length)];
-      const angle = Math.random() * TAU;
-      const radial = tier.r * (0.50 + Math.random() * 0.48);
-      const y = tier.y + Math.random() * tier.h * 0.58;
-      const direction = new THREE.Vector3(
-        Math.cos(angle) * (0.70 + Math.random() * 0.48),
-        -0.18 - Math.random() * 0.58,
-        Math.sin(angle) * (0.70 + Math.random() * 0.48)
-      ).normalize();
-      dummy.position.set(Math.cos(angle) * radial, y, Math.sin(angle) * radial);
-      dummy.quaternion.setFromUnitVectors(axis, direction);
-      dummy.rotation.y += Math.random() * 0.45;
-      const scale = 0.62 + Math.random() * 0.72;
-      dummy.scale.set(scale, scale, scale);
+    const up = new THREE.Vector3(0, 1, 0);
+    const temp = new THREE.Vector3();
+    let branchIndex = 0, twigIndex = 0, needleIndex = 0;
+
+    function placeSegment(mesh, index, from, to, thickness) {
+      temp.subVectors(to, from);
+      dummy.position.copy(from).add(to).multiplyScalar(0.5);
+      dummy.quaternion.setFromUnitVectors(up, temp.clone().normalize());
+      dummy.scale.set(thickness, temp.length(), thickness);
       dummy.updateMatrix();
-      needles.setMatrixAt(n++, dummy.matrix);
+      mesh.setMatrixAt(index, dummy.matrix);
     }
+
+    for (let t = 0; t < tiers.length; t++) {
+      const tier = tiers[t];
+      for (let b = 0; b < tier.branches; b++) {
+        const angle = (b / tier.branches) * TAU + t * 0.31 + offset(0.08);
+        const y = tier.y + tier.h * (0.24 + Math.random() * 0.25);
+        const root = new THREE.Vector3(Math.cos(angle) * 0.10, y, Math.sin(angle) * 0.10);
+        const length = tier.r * (0.83 + Math.random() * 0.15);
+        const droop = 0.20 + Math.random() * 0.18;
+        const tip = new THREE.Vector3(Math.cos(angle) * length, y - droop, Math.sin(angle) * length);
+        placeSegment(branches, branchIndex++, root, tip, 1);
+
+        // Three upward/outward secondary sprays make each bough visibly layered.
+        for (let s = 0; s < 3; s++) {
+          const f = 0.40 + s * 0.20;
+          const base = root.clone().lerp(tip, f);
+          const side = (s - 1) * 0.22;
+          const twigAngle = angle + side;
+          const twigTip = base.clone().add(new THREE.Vector3(
+            Math.cos(twigAngle) * tier.r * 0.24,
+            0.08 + Math.random() * 0.09,
+            Math.sin(twigAngle) * tier.r * 0.24
+          ));
+          placeSegment(twigs, twigIndex++, base, twigTip, 0.72);
+
+          for (let k = 0; k < Math.floor(needleCount / branchCount); k++) {
+            if (needleIndex >= needleCount) break;
+            const fanAngle = twigAngle + offset(0.82);
+            const direction = new THREE.Vector3(
+              Math.cos(fanAngle) * (0.78 + Math.random() * 0.34),
+              -0.12 + Math.random() * 0.42,
+              Math.sin(fanAngle) * (0.78 + Math.random() * 0.34)
+            ).normalize();
+            const at = base.clone().lerp(twigTip, 0.55 + Math.random() * 0.65);
+            at.addScaledVector(direction, Math.random() * 0.055);
+            dummy.position.copy(at);
+            dummy.quaternion.setFromUnitVectors(up, direction);
+            const scale = 0.72 + Math.random() * 0.62;
+            dummy.scale.set(scale, scale, scale);
+            dummy.updateMatrix();
+            needles.setMatrixAt(needleIndex++, dummy.matrix);
+          }
+        }
+      }
+    }
+    branches.count = branchIndex;
+    twigs.count = twigIndex;
+    needles.count = needleIndex;
+    branches.instanceMatrix.needsUpdate = true;
+    twigs.instanceMatrix.needsUpdate = true;
     needles.instanceMatrix.needsUpdate = true;
-    realisticTree.add(needles);
+    realisticTree.add(branches, twigs, needles);
 
     const ornamentMaterials = [
       new THREE.MeshStandardMaterial({ color: 0xb51f32, metalness: 0.68, roughness: 0.23, emissive: 0x31050a }),
       new THREE.MeshStandardMaterial({ color: 0xe9bd73, metalness: 0.82, roughness: 0.19, emissive: 0x39220a }),
       new THREE.MeshStandardMaterial({ color: 0xffe7bd, metalness: 0.46, roughness: 0.22, emissive: 0x39220a })
     ];
-    const baubleGeometry = new THREE.SphereGeometry(0.095, 12, 10);
-    for (let i = 0; i < 34; i++) {
+    const baubleGeometry = new THREE.SphereGeometry(0.083, 14, 12);
+    for (let i = 0; i < 52; i++) {
       const tier = tiers[Math.floor(Math.random() * tiers.length)];
-      const angle = i * 2.399963;
-      const radius = tier.r * (0.77 + Math.random() * 0.16);
+      const angle = i * 2.399963 + 0.4;
+      const radius = tier.r * (0.78 + Math.random() * 0.17);
       const bauble = new THREE.Mesh(baubleGeometry, ornamentMaterials[i % ornamentMaterials.length]);
-      bauble.position.set(Math.cos(angle) * radius, tier.y + 0.25 + Math.random() * tier.h * 0.38, Math.sin(angle) * radius);
+      bauble.position.set(Math.cos(angle) * radius, tier.y + 0.28 + Math.random() * tier.h * 0.36, Math.sin(angle) * radius);
       realisticTree.add(bauble);
     }
+
+    // A small number of warm pin lights sit between the ornaments.
+    const lightGeometry = new THREE.SphereGeometry(0.035, 8, 8);
+    const lightMaterial = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+    for (let i = 0; i < 42; i++) {
+      const tier = tiers[i % tiers.length];
+      const angle = i * 2.399963;
+      const radius = tier.r * (0.68 + (i % 4) * 0.07);
+      const lamp = new THREE.Mesh(lightGeometry, lightMaterial);
+      lamp.position.set(Math.cos(angle) * radius, tier.y + 0.18 + (i % 5) * 0.12, Math.sin(angle) * radius);
+      realisticTree.add(lamp);
+    }
+
     const star = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.22, 1),
-      new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.55 })
+      new THREE.OctahedronGeometry(0.25, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.72 })
     );
     star.position.y = 4.83;
     realisticTree.add(star);
