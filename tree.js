@@ -50,9 +50,9 @@
   const PINK = new THREE.Color(document.documentElement.dataset.treeTheme === 'pine' ? 0x8bd9a0 : 0xff9ed2);
   const HEART = new THREE.Color(0xffa9d3);
   const themes = new Map([['gold', 0xffac45], ['ice', 0x67cbff], ['pine', 0x58e798], ['aurora', 0x63e7d7], ['realistic', 0x3f8f54]]);
+  const themeName = document.documentElement.dataset.treeTheme;
   const realisticTheme = themeName === 'realistic';
   const auroraTheme = { value: themeName === 'aurora' };
-  const themeName = document.documentElement.dataset.treeTheme;
   const theme = silver ? undefined : themes.get(themeName);
   const festiveTheme = { value: !silver && themeName === 'festive' };
   const silverTints = new Map([
