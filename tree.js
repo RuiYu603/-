@@ -49,7 +49,9 @@
   const silverTime = name => silverTiming[name].toFixed(2);
   const PINK = new THREE.Color(document.documentElement.dataset.treeTheme === 'pine' ? 0x8bd9a0 : 0xff9ed2);
   const HEART = new THREE.Color(0xffa9d3);
-  const themes = new Map([['gold', 0xffac45], ['ice', 0x67cbff], ['pine', 0x58e798]]);
+  const themes = new Map([['gold', 0xffac45], ['ice', 0x67cbff], ['pine', 0x58e798], ['aurora', 0x63e7d7]]);
+  const realisticTheme = themeName === 'realistic';
+  const auroraTheme = { value: themeName === 'aurora' };
   const themeName = document.documentElement.dataset.treeTheme;
   const theme = silver ? undefined : themes.get(themeName);
   const festiveTheme = { value: !silver && themeName === 'festive' };
@@ -63,11 +65,15 @@
     const luminance = r * 0.2126 + g * 0.7152 + b * 0.0722;
     themeTint.value.set(r, g, b).divideScalar(luminance);
   }
-  const leaves = (themeName === 'pine'
-    ? [0x123f2c, 0x185438, 0x216b43, 0x2b8050, 0x397e50, 0x4b9860]
-    : [0xffc1e3, 0xffd3ea, 0xffe5f2, 0xf3bada, 0xf5aed7, 0xeccbea])
+  const leaves = (realisticTheme
+    ? [0x092b1c, 0x104329, 0x185333, 0x21663b, 0x2c7544, 0x3c8650]
+    : themeName === 'pine'
+      ? [0x123f2c, 0x185438, 0x216b43, 0x2b8050, 0x397e50, 0x4b9860]
+      : [0xffc1e3, 0xffd3ea, 0xffe5f2, 0xf3bada, 0xf5aed7, 0xeccbea])
     .map(hex => new THREE.Color(hex));
-  const ornaments = [0xb5e9ff, 0xc4f8e5, 0xe1caff, 0xffd7a2, 0xffa9ca, 0xf4e6ff]
+  const ornaments = (realisticTheme
+    ? [0xffd06f, 0xb51f32, 0xe9bd73, 0xfff0d0, 0x9f1728, 0xffe2a0]
+    : [0xb5e9ff, 0xc4f8e5, 0xe1caff, 0xffd7a2, 0xffa9ca, 0xf4e6ff])
     .map(hex => new THREE.Color(hex));
   const sample = list => list[Math.floor(Math.random() * list.length)];
   const offset = spread => (Math.random() - 0.5) * spread;
@@ -308,7 +314,7 @@
     uniform float pixelScale, scale, layer, particleZoom, brushActive;
     uniform vec2 screenSize;
     uniform vec3 pink, heart;
-    uniform bool festiveTheme;
+    uniform bool festiveTheme, auroraTheme;
     uniform sampler2D brush;
     varying vec3 particleColor;
     varying float opacity, style, angle;
@@ -509,6 +515,12 @@
           float density = position.z;
           particleColor = mix(vec3(0.91, 0.092, 0.31), vec3(1.43, 0.78, 1.06), blush);
           particleColor += vec3(0.21, 0.11, 0.15) * density;
+          if (auroraTheme) {
+            float wave = 0.5 + 0.5 * sin(along * 15.0 + time * 0.62 + phase * 0.35);
+            vec3 aurora = mix(vec3(0.08, 0.95, 0.70), vec3(0.40, 0.34, 1.15), wave);
+            particleColor = aurora * (0.72 + 0.48 * blush);
+            opacity *= 1.12;
+          }
           opacity *= reveal * mix(0.10, 0.94, facing) * (0.65 + 0.45 * pulse) * mix(0.82, 1.36, density);
           size *= (1.0 + 0.30 * leading) * mix(0.73, 1.10, width);
         }
@@ -559,6 +571,10 @@
         float outskirts = 1.0 - 0.56 * smoothstep(2.38, 3.05, distance);
         opacity *= seeded * (0.30 + birth * 0.70) * mix(scatter, 0.98, nearGift) * outskirts;
         particleColor = mix(pink, vec3(1.24, 0.78, 0.94), 0.21 + nearGift * 0.53);
+        if (auroraTheme) {
+          float wave = 0.5 + 0.5 * sin(distance * 2.7 - time * 0.46 + phase);
+          particleColor = mix(vec3(0.04, 0.42, 0.82), vec3(0.20, 0.95, 0.66), wave);
+        }
         if (style > 1.5 && style < 2.5) opacity *= 0.56;
         if (silverScene) {
           float arrival = smoothstep(${silverTime('launch')}, ${silverTime('launch')} + 1.45, elapsed);
@@ -728,7 +744,7 @@
     const material = new THREE.ShaderMaterial({
       uniforms: {
         time: clock, elapsed: intro, scale: pointScale, pixelScale, motion, sceneYaw, screenSize, particleZoom, brush, brushActive,
-        layer: { value: layer }, pink: { value: PINK }, heart: { value: HEART }, themeTint, festiveTheme
+        layer: { value: layer }, pink: { value: PINK }, heart: { value: HEART }, themeTint, festiveTheme, auroraTheme
       },
       vertexShader,
       fragmentShader,
@@ -743,7 +759,7 @@
     return points;
   }
 
-  const branchColor = new THREE.Color(themeName === 'pine' ? 0xc4e8c9 : 0xfff0f8);
+  const branchColor = new THREE.Color(realisticTheme ? 0x76543a : themeName === 'pine' ? 0xc4e8c9 : 0xfff0f8);
 
   const meteor = nonHeartTemplate ? null : addLayer(1, 610, i => {
     if (i < 4) {
@@ -762,9 +778,9 @@
 
   const body = fireworks ? null : addLayer(2, count(42000, 23000), () => {
     const roll = Math.random();
-    const rim = roll < 0.31;
-    const needle = roll >= 0.31 && roll < 0.47;
-    const glint = roll > 0.985;
+    const rim = realisticTheme ? roll < 0.28 : roll < 0.31;
+    const needle = realisticTheme ? roll >= 0.28 && roll < 0.76 : roll >= 0.31 && roll < 0.47;
+    const glint = roll > (realisticTheme ? 0.992 : 0.985);
     const haze = roll > 0.965 && !glint;
     const angle = Math.random() * TAU;
     const tier = Math.floor(Math.pow(Math.random(), 1.42) * BRANCH_TIERS);
@@ -781,7 +797,7 @@
     const radius = Math.max(0.025, shell * volume + offset(rim ? 0.09 : 0.21));
     const startAngle = angle + offset(1.55);
     const startRadius = (0.38 + Math.sqrt(Math.random()) * 2.1) * (0.7 + height * 0.3);
-    const colored = glint || Math.random() < 0.14;
+    const colored = glint || Math.random() < (realisticTheme ? 0.055 : 0.14);
     const branchSweep = rim ? (0.08 + 0.035 * (1 - height)) * Math.sin(angle + tier * 0.68) : 0;
     return {
       point: [Math.cos(angle) * radius,
@@ -789,9 +805,10 @@
         Math.sin(angle) * radius],
       origin: [Math.cos(startAngle) * startRadius, 0.13 + Math.random() * 0.30,
         Math.sin(startAngle) * startRadius],
-      color: colored ? sample(ornaments) : rim && Math.random() < 0.53 ? branchColor : sample(leaves),
+      color: colored ? sample(ornaments) : rim && Math.random() < (realisticTheme ? 0.74 : 0.53) ? branchColor : sample(leaves),
       size: glint ? 8.0 + Math.random() * 10 : haze ? 13 + Math.random() * 10
-        : rim ? 2.05 + Math.random() * 2.45 : 1.36 + Math.pow(Math.random(), 1.5) * 3.2,
+        : needle ? (realisticTheme ? 2.8 + Math.random() * 3.8 : 2.05 + Math.random() * 2.45)
+          : rim ? 2.05 + Math.random() * 2.45 : 1.36 + Math.pow(Math.random(), 1.5) * 3.2,
       style: glint ? 3 : haze ? 2 : needle ? 1 : 0
     };
   });
