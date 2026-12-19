@@ -190,9 +190,121 @@ const noelSilver = (() => {
     return () => wire(points, material);
   }
 
+  function makeAuroraCurtain(color, phase, opacity) {
+    const geometry = new THREE.PlaneGeometry(8.8, 5.9, 72, 38);
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        time: { value: 0 }, phase: { value: phase },
+        tint: { value: new THREE.Color(color) }, strength: { value: opacity }
+      },
+      vertexShader: `
+        uniform float time, phase;
+        varying vec2 vUv;
+        varying float fold;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float wave = sin(p.x * 1.05 + time * 0.34 + phase)
+            + 0.42 * sin(p.x * 2.15 - time * 0.22 + phase * 1.7);
+          p.y += wave * (0.20 + 0.24 * uv.y);
+          p.z += 0.22 * sin(p.x * 1.3 + time * 0.28 + phase) * uv.y;
+          fold = wave;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float time, phase, strength;
+        uniform vec3 tint;
+        varying vec2 vUv;
+        varying float fold;
+        void main() {
+          float x = vUv.x;
+          float y = vUv.y;
+          float curtains = 0.5 + 0.5 * sin(x * 17.0 + fold * 1.8 - time * 0.23 + phase);
+          float shafts = pow(max(0.0, curtains), 3.2) * 0.62
+            + 0.22 * pow(max(0.0, sin(x * 31.0 - time * 0.31 + phase)), 7.0);
+          float lowerFade = smoothstep(0.0, 0.26, y);
+          float upperFade = 1.0 - smoothstep(0.72, 1.0, y);
+          float edgeFade = smoothstep(0.0, 0.12, x) * (1.0 - smoothstep(0.84, 1.0, x));
+          float shimmer = 0.82 + 0.18 * sin(time * 0.8 + x * 13.0 + phase);
+          float alpha = (0.045 + shafts * 0.20) * lowerFade * upperFade
+            * edgeFade * strength * shimmer;
+          vec3 color = tint * (0.72 + shafts * 1.12) + vec3(0.10, 0.20, 0.24) * shafts;
+          gl_FragColor = vec4(color, alpha);
+        }
+      `,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(0, 3.42, -2.65);
+    mesh.renderOrder = -2;
+    return mesh;
+  }
+
   function create(scene, camera, bottom, top) {
     const star = makeStar();
     const flare = makeFlare();
+    const aurora = [
+      makeAuroraCurtain(0x35d8b0, 0.2, 1.0),
+      makeAuroraCurtain(0x388dff, 2.1, 0.78),
+      makeAuroraCurtain(0xa56cff, 4.2, 0.56)
+    ];
+    aurora[0].position.set(-0.18, 3.48, -2.92);
+    aurora[0].rotation.z = -0.055;
+    aurora[1].position.set(0.12, 3.55, -3.18);
+    aurora[1].rotation.z = 0.075;
+    aurora[1].scale.set(0.92, 1.08, 1);
+    aurora[2].position.set(0.05, 3.36, -3.42);
+    aurora[2].rotation.z = -0.12;
+    aurora[2].scale.set(0.82, 0.94, 1);
+    aurora.forEach(mesh => scene.add(mesh));
+
+    const snowCount = 520;
+    const snowPositions = new Float32Array(snowCount * 3);
+    const snowSeeds = new Float32Array(snowCount);
+    for (let i = 0; i < snowCount; i++) {
+      snowPositions[i * 3] = (Math.random() - 0.5) * 7.4;
+      snowPositions[i * 3 + 1] = Math.random() * 6.8;
+      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 5.2;
+      snowSeeds[i] = Math.random() * TAU;
+    }
+    const snowGeometry = new THREE.BufferGeometry();
+    snowGeometry.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+    snowGeometry.setAttribute('seed', new THREE.BufferAttribute(snowSeeds, 1));
+    const snowMaterial = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, motion: { value: 1 } },
+      vertexShader: `
+        attribute float seed;
+        uniform float time, motion;
+        varying float alpha;
+        void main() {
+          vec3 p = position;
+          p.y = mod(p.y - time * motion * (0.16 + 0.22 * fract(seed * 0.159)) + 7.0, 7.0) - 0.1;
+          p.x += sin(time * motion * 0.42 + seed) * 0.16;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp((1.5 + 2.0 * fract(seed * 0.37)) * (9.0 / -mv.z), 0.7, 5.0);
+          alpha = 0.28 + 0.52 * fract(seed * 0.71);
+        }
+      `,
+      fragmentShader: `
+        varying float alpha;
+        void main() {
+          vec2 p = gl_PointCoord - 0.5;
+          float d = length(p);
+          float glow = 1.0 - smoothstep(0.12, 0.5, d);
+          if (glow < 0.02) discard;
+          gl_FragColor = vec4(0.72, 0.88, 1.0, glow * alpha);
+        }
+      `,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    const snow = new THREE.Points(snowGeometry, snowMaterial);
+    snow.frustumCulled = false;
+    snow.renderOrder = 4;
+    scene.add(snow);
+
     star.renderOrder = 10;
     flare.renderOrder = 11;
     scene.add(star, flare);
@@ -217,6 +329,14 @@ const noelSilver = (() => {
     const starPoint = new THREE.Vector3();
     const takeoff = new THREE.Vector3();
     function update(elapsed, yaw, motion, time) {
+      for (let i = 0; i < aurora.length; i++) {
+        aurora[i].visible = elapsed > 0.35;
+        aurora[i].material.uniforms.time.value = time;
+        aurora[i].material.uniforms.strength.value = (0.72 + 0.28 * Math.sin(time * 0.38 + i * 1.7)) * (0.78 + 0.22 * smoothstep(elapsed, 0.7, 3.0));
+      }
+      snow.visible = elapsed > 0.15;
+      snowMaterial.uniforms.time.value = time;
+      snowMaterial.uniforms.motion.value = motion;
       if (elapsed < timing.launch) {
         const [first, second] = contacts;
         if (elapsed < first.time) {
