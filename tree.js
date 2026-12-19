@@ -914,7 +914,7 @@
       branchMaterial
     );
     // Extend the silver-tree leader toward the rising silver star; keep the heart-template leader short.
-    leaderShoot.position.y = template === 'heart' ? 4.00 : silver ? 4.45 : 4.25;
+    leaderShoot.position.y = template === 'heart' ? 4.00 : silver ? 4.95 : 4.25;
     realisticTree.add(leaderShoot);
 
     // The heart animation is the topper in the gift-and-heart template, so do not add a competing tree star.
@@ -1696,7 +1696,7 @@
   });
   const silverOrnaments = silver && silver.create(scene, camera, TREE_BOTTOM, TREE_TOP);
   const heartPhotoSlots = [0.190, 0.242, 0.438, 0.481, 0.658, 0.721];
-  const heartPhotos = nonHeartTemplate ? [] : noelPhotoFrames.photos.map((photo, index) => ({
+  const heartPhotos = fireworks ? [] : noelPhotoFrames.photos.map((photo, index) => ({
     holder: noelPhotoFrames.hang(photo, scene), photo, height: heartPhotoSlots[index]
   }));
 
@@ -1822,9 +1822,9 @@
     } else giftBurst.visible = false;
   }
 
-  function animateHeartPhotos(elapsed) {
+  function animateHeartPhotos(elapsed, revealProgress = null) {
     const { lerp, smoothstep } = THREE.MathUtils;
-    const ribbonFront = 1.055 * smoothstep(elapsed, COLORS_END, RIBBON_END);
+    const ribbonFront = revealProgress ?? 1.055 * smoothstep(elapsed, COLORS_END, RIBBON_END);
     for (const { holder, height } of heartPhotos) {
       const appear = smoothstep(ribbonFront, height + 0.018, height + 0.105);
       holder.visible = appear > 0;
@@ -1950,6 +1950,10 @@
         realisticTree.rotation.y = sceneYaw.value * 0.16;
       } else {
         realisticTree.visible = false;
+      }
+      if (heartPhotos.length) {
+        const photoReveal = THREE.MathUtils.smoothstep(elapsed, silver.timing.decorate, silver.timing.decorateEnd + 0.12);
+        animateHeartPhotos(elapsed, photoReveal);
       }
       silverRipples.visible = elapsed >= silver.contacts[0].time && elapsed < launch + 1.16;
       silverChase.visible = elapsed >= chase;
