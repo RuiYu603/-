@@ -100,10 +100,11 @@
     starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
     starGeometry.setAttribute('seed', new THREE.BufferAttribute(starSeeds, 1));
     const starMaterial = new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 }, tint: { value: new THREE.Color(colors.soft) } },
+      uniforms: { time: { value: 0 }, reveal: { value: 0 }, tint: { value: new THREE.Color(colors.soft) } },
       vertexShader: `
         attribute float seed;
         uniform float time;
+        uniform float reveal;
         varying float glow;
         void main() {
           vec4 view = modelViewMatrix * vec4(position, 1.0);
@@ -121,7 +122,7 @@
           float d = length(p);
           float core = 1.0 - smoothstep(0.03, 0.5, d);
           float ray = exp(-abs(p.x) * 34.0) + exp(-abs(p.y) * 34.0);
-          float alpha = (core * 0.72 + ray * 0.12) * glow;
+          float alpha = (core * 0.72 + ray * 0.12) * glow * reveal;
           if (alpha < 0.025) discard;
           gl_FragColor = vec4(tint * (0.72 + core * 0.62), alpha);
         }
@@ -134,7 +135,7 @@
     scene.add(stars);
 
     const nebulaMaterial = new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 }, colorA: { value: new THREE.Color(colors.main) },
+      uniforms: { time: { value: 0 }, reveal: { value: 0 }, colorA: { value: new THREE.Color(colors.main) },
         colorB: { value: new THREE.Color(colors.soft) }, colorC: { value: new THREE.Color(colors.warm) } },
       vertexShader: `
         varying vec2 uvPoint;
@@ -146,7 +147,7 @@
         }
       `,
       fragmentShader: `
-        uniform float time;
+        uniform float time, reveal;
         uniform vec3 colorA, colorB, colorC;
         varying vec2 uvPoint;
         void main() {
@@ -157,7 +158,7 @@
           float edge = smoothstep(0.0, 0.22, uvPoint.y) * (1.0 - smoothstep(0.76, 1.0, uvPoint.y));
           edge *= smoothstep(0.0, 0.16, uvPoint.x) * (1.0 - smoothstep(0.84, 1.0, uvPoint.x));
           vec3 color = colorA * cloudA + colorB * cloudB + colorC * (cloudA * cloudB * 0.42);
-          gl_FragColor = vec4(color * wave * 1.7, (cloudA * 0.11 + cloudB * 0.10) * edge * wave);
+          gl_FragColor = vec4(color * wave * 1.7, (cloudA * 0.11 + cloudB * 0.10) * edge * wave * reveal);
         }
       `,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -171,7 +172,7 @@
     const rings = [2.72, 1.88, 1.12].map((radius, index) => {
       const material = new THREE.MeshBasicMaterial({
         color: [colors.main, colors.soft, colors.warm][index],
-        transparent: true, opacity: [0.46, 0.30, 0.23][index],
+        transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
       const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, index === 0 ? 0.009 : 0.006, 5, 180), material);
@@ -192,6 +193,7 @@
     }
     const heartMaterial = new THREE.LineBasicMaterial({ color: colors.warm, transparent: true, opacity: 0.88 });
     const constellation = new THREE.Line(new THREE.BufferGeometry().setFromPoints(heartPoints), heartMaterial);
+    constellation.geometry.setDrawRange(0, 0);
     constellation.renderOrder = 8;
     scene.add(constellation);
     const heartStars = new THREE.Points(
@@ -200,6 +202,7 @@
         opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
     );
     heartStars.renderOrder = 9;
+    heartStars.visible = false;
     scene.add(heartStars);
 
     const cometTrail = new THREE.BufferGeometry();
@@ -210,36 +213,52 @@
     trail.frustumCulled = false;
     trail.renderOrder = 7;
     scene.add(trail);
-    const comet = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10),
+    const comet = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12),
       new THREE.MeshBasicMaterial({ color: colors.warm }));
     comet.renderOrder = 8;
+    comet.visible = false;
     scene.add(comet);
 
     function update(elapsed, yaw, motion, time) {
+      const smooth = THREE.MathUtils.smoothstep;
+      const skyReveal = smooth(elapsed, 0.18, 2.45);
+      const orbitReveal = smooth(elapsed, 3.65, 5.45);
+      const heartReveal = smooth(elapsed, 5.05, 7.25);
       starMaterial.uniforms.time.value = time;
+      starMaterial.uniforms.reveal.value = skyReveal;
       nebulaMaterial.uniforms.time.value = time;
-      rings[0].rotation.z += 0.0007 * motion;
-      rings[1].rotation.z -= 0.0011 * motion;
-      rings[2].rotation.y += 0.0008 * motion;
-      const pulse = 1 + 0.045 * Math.sin(time * 1.7) * motion;
+      nebulaMaterial.uniforms.reveal.value = skyReveal * 0.82;
+      rings.forEach((ring, index) => {
+        const arrival = smooth(elapsed, 3.45 + index * 0.42, 4.65 + index * 0.48);
+        ring.material.opacity = [0.30, 0.19, 0.14][index] * arrival;
+      });
+      const pulse = 1 + 0.012 * Math.sin(time * 0.72) * motion;
       constellation.scale.setScalar(pulse);
       heartStars.scale.setScalar(pulse);
       constellation.rotation.y = -yaw * 0.18;
       heartStars.rotation.y = constellation.rotation.y;
-      heartMaterial.opacity = 0.58 + 0.30 * (0.5 + 0.5 * Math.sin(time * 1.8));
-      const cycle = (time * 0.105) % 1;
-      const headX = -5.4 + cycle * 10.8;
-      const headY = 4.35 + Math.sin(cycle * Math.PI * 2) * 0.72;
+      const drawn = Math.floor(heartPoints.length * heartReveal);
+      constellation.geometry.setDrawRange(0, drawn);
+      heartMaterial.opacity = 0.72 * heartReveal;
+      heartStars.visible = heartReveal > 0.92;
+      heartStars.material.opacity = 0.78 * smooth(elapsed, 6.65, 7.65);
+      // One deliberate comet pass during the opening; it does not loop forever.
+      const cometProgress = smooth(elapsed, 1.55, 4.15);
+      const cometFade = smooth(elapsed, 1.55, 1.88) * (1 - smooth(elapsed, 3.78, 4.28));
+      const headX = -5.1 + cometProgress * 10.2;
+      const headY = 4.25 + Math.sin(cometProgress * Math.PI) * 1.02;
       comet.position.set(headX, headY, -1.45);
       for (let i = 0; i < 42; i++) {
         const t = i / 41;
-        trailPositions[i * 3] = headX - t * 0.88;
-        trailPositions[i * 3 + 1] = headY - t * 0.48 + Math.sin((cycle - t * 0.08) * Math.PI * 2) * 0.08;
-        trailPositions[i * 3 + 2] = -1.45 - t * 0.02;
+        trailPositions[i * 3] = headX - t * 0.92;
+        trailPositions[i * 3 + 1] = headY - t * 0.36;
+        trailPositions[i * 3 + 2] = -1.45 - t * 0.015;
       }
       cometTrail.attributes.position.needsUpdate = true;
-      comet.visible = cycle > 0.02 && cycle < 0.98;
-      trail.visible = comet.visible;
+      comet.visible = cometFade > 0.01;
+      trail.visible = cometFade > 0.01;
+      trailMaterial.opacity = 0.62 * cometFade;
+      comet.material.opacity = cometFade;
     }
 
     return {
