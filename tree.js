@@ -1251,7 +1251,7 @@
     };
   });
 
-  // Decorative tree-apex light removed; no replacement orb is created.
+  const tipLight = null; // Keep references safe while removing the apex orb.
 
   const floor = fireworks ? null : addLayer(5, count(9100, 4920), i => {
     const spiral = i % 6 < 4;
