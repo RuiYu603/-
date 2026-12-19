@@ -318,7 +318,7 @@
       }
       if (typeof assets.scripts[path] !== 'string') throw new Error('缺少作品脚本：' + path);
       script.removeAttribute('src');
-      script.textContent = '\n' + scriptText(assets.scripts[path]) + '\n';
+      script.textContent = '\n' + scriptText(assets.scripts[path]) + '\n//# sourceURL=noel-preview/' + path.replace(/[^a-z0-9._/-]/gi, '_') + '\n';
       if (assets.notices[path]) notices.push(assets.notices[path].trim());
     }
     if (notices.length) {
