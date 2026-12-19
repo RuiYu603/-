@@ -418,12 +418,11 @@
     }
 
     float tipLightLevel() {
-      return smoothstep(${RIBBON_END}, ${RIBBON_END + 0.42}, elapsed);
+      return 0.0;
     }
 
     float tipLightAt(vec3 point) {
-      vec3 offset = point - vec3(0.0, ${TIP_LIGHT_Y}, 0.0);
-      return tipLightLevel() * exp(-8.0 * dot(offset, offset));
+      return 0.0;
     }
 
     float ribbonWidth(float h) {
@@ -2113,7 +2112,7 @@
     sceneYaw.value = noelInput.yaw * 0.73 + 0.27 * Math.sin(clock.value * 0.30);
     const wallElapsed = motion.value ? clock.value : ready;
     if (silverHeartIntro) silverHeartIntro.update(wallElapsed, sceneYaw.value, motion.value, clock.value);
-    intro.value = silverHeart ? Math.max(0, wallElapsed - 2.18) : wallElapsed;
+    intro.value = silverHeart ? Math.max(0, wallElapsed - 5.80) : wallElapsed;
     const elapsed = intro.value;
     if (fireworks || Math.abs(appliedZoom - noelInput.zoom) > 0.0001 ||
         Math.abs(appliedPitch - noelInput.pitch) > 0.0001) updateCamera();
