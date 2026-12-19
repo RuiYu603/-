@@ -346,66 +346,26 @@ const noelSilver = (() => {
 
     // A compact burst that expands from the second impact, then curls inward
     // toward the gift's eventual position. It visually motivates the gift reveal.
-    const burstCount = introOnly ? 820 : 0;
+    const burstCount = introOnly ? 420 : 0;
     const burstPositions = new Float32Array(burstCount * 3);
     const burstDirections = [];
     const burstSeeds = new Float32Array(burstCount);
     for (let i = 0; i < burstCount; i++) {
       const angle = Math.random() * TAU;
-      const vertical = Math.random() * 2 - 1;
-      const horizontal = Math.sqrt(1 - vertical * vertical);
+      const elevation = (Math.random() - 0.5) * 1.35;
       const direction = new THREE.Vector3(
-        Math.cos(angle) * horizontal, vertical, Math.sin(angle) * horizontal
-      );
+        Math.cos(angle) * Math.cos(elevation),
+        Math.sin(elevation),
+        Math.sin(angle) * Math.cos(elevation)
+      ).normalize();
       burstDirections.push(direction);
       burstSeeds[i] = Math.random() * TAU;
     }
-    const burstColors = new Float32Array(burstCount * 3);
-    const burstSizes = new Float32Array(burstCount);
-    const burstPalette = [0xffffff, 0xd9efff, 0xaed8ff, 0xffe6b8, 0xc8cfff].map(color => new THREE.Color(color));
-    for (let i = 0; i < burstCount; i++) {
-      const color = burstPalette[Math.floor(Math.random() * burstPalette.length)];
-      burstColors.set([color.r, color.g, color.b], i * 3);
-      burstSizes[i] = 0.045 + Math.pow(Math.random(), 1.8) * 0.105;
-    }
     const burstGeometry = new THREE.BufferGeometry();
     burstGeometry.setAttribute('position', new THREE.BufferAttribute(burstPositions, 3));
-    burstGeometry.setAttribute('aColor', new THREE.BufferAttribute(burstColors, 3));
-    burstGeometry.setAttribute('aSize', new THREE.BufferAttribute(burstSizes, 1));
-    burstGeometry.setAttribute('aSeed', new THREE.BufferAttribute(burstSeeds, 1));
-    const burstMaterial = new THREE.ShaderMaterial({
-      uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 } },
-      vertexShader: `
-        attribute vec3 aColor;
-        attribute float aSize, aSeed;
-        varying vec3 vColor;
-        varying float vSeed;
-        void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp(aSize * (360.0 / max(1.0, -mv.z)), 1.2, 16.0);
-          vColor = aColor;
-          vSeed = aSeed;
-        }
-      `,
-      fragmentShader: `
-        uniform float uOpacity;
-        uniform float uTime;
-        varying vec3 vColor;
-        varying float vSeed;
-        void main() {
-          vec2 p = gl_PointCoord - 0.5;
-          float d = length(p);
-          float starCore = 1.0 - smoothstep(0.015, 0.19, d);
-          float softHalo = 1.0 - smoothstep(0.08, 0.50, d);
-          float twinkle = 0.66 + 0.34 * sin(vSeed * 2.1 + uTime * (1.1 + fract(vSeed) * 1.8));
-          float alpha = (starCore * 0.72 + softHalo * 0.34) * uOpacity * twinkle;
-          if (alpha < 0.012) discard;
-          gl_FragColor = vec4(vColor * (0.86 + starCore * 0.72), alpha);
-        }
-      `,
-      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-      toneMapped: false
+    const burstMaterial = new THREE.PointsMaterial({
+      color: 0xd9efff, size: 0.034, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
     });
     const burst = new THREE.Points(burstGeometry, burstMaterial);
     burst.frustumCulled = false;
@@ -455,8 +415,7 @@ const noelSilver = (() => {
       starPoint.y -= 0.062 * hit;
       star.position.copy(starPoint);
       if (introOnly) {
-        const burstAge = elapsed - 1.78;
-        const fade = 1 - smoothstep(burstAge, 0.0, 0.085);
+        const fade = 1 - smoothstep(elapsed, 2.34, 2.72);
         star.visible = fade > 0.005;
         star.scale.setScalar(0.275 * (1 + 0.10 * Math.sin(elapsed * 34) * (1 - smoothstep(elapsed, 1.68, 2.10))) * fade);
 
@@ -470,26 +429,37 @@ const noelSilver = (() => {
         });
 
         const burstAge = elapsed - 1.78;
-        const burstIn = smoothstep(burstAge, 0.0, 0.035);
-        const burstOut = 1 - smoothstep(burstAge, 1.72, 3.05);
+        const burstIn = smoothstep(burstAge, 0.0, 0.13);
+        const burstOut = 1 - smoothstep(burstAge, 0.44, 0.82);
         const burstAlpha = burstIn * burstOut;
         const second = contacts[1];
-        const center = new THREE.Vector3(second.x, 2.95, second.z);
-        const expansion = smoothstep(burstAge, 0.015, 0.62);
+        const target = new THREE.Vector3(second.x, 2.95, second.z);
         for (let i = 0; i < burstCount; i++) {
           const direction = burstDirections[i];
           const seed = burstSeeds[i];
-          const radius = (0.12 + 3.18 * expansion) * (0.52 + (i % 17) / 24);
-          const swirl = 0.075 * Math.sin(seed + burstAge * 5.5);
+          const spread = 0.18 + 1.10 * smoothstep(burstAge, 0.02, 0.25);
+          const curl = smoothstep(burstAge, 0.24, 0.78);
+          const radius = spread * (0.62 + (i % 13) / 22);
+          const start = new THREE.Vector3(
+            second.x + direction.x * radius,
+            0.30 + direction.y * radius,
+            second.z + direction.z * radius
+          );
+          const swirl = new THREE.Vector3(
+            Math.cos(seed + burstAge * 8.0) * 0.10,
+            Math.sin(seed + burstAge * 5.0) * 0.07,
+            Math.sin(seed + burstAge * 8.0) * 0.10
+          );
+          const point = start.lerp(target.clone().add(swirl), curl);
           const j = i * 3;
-          burstPositions[j] = center.x + direction.x * radius - direction.z * swirl;
-          burstPositions[j + 1] = center.y + direction.y * radius + Math.max(0, burstAge) * 0.12;
-          burstPositions[j + 2] = center.z + direction.z * radius + direction.x * swirl;
+          burstPositions[j] = point.x;
+          burstPositions[j + 1] = point.y;
+          burstPositions[j + 2] = point.z;
         }
         burstGeometry.attributes.position.needsUpdate = true;
         burst.visible = burstAlpha > 0.005;
-        burstMaterial.uniforms.uOpacity.value = 0.98 * burstAlpha;
-        burstMaterial.uniforms.uTime.value = time;
+        burstMaterial.opacity = 0.94 * burstAlpha;
+        burstMaterial.size = 0.026 + 0.018 * burstIn;
       }
       star.rotation.set(0.12 * Math.sin(time * 2.5) * motion,
         -yaw + motion * (1 - settled) * Math.sin(elapsed * 4.1) * 0.62,
