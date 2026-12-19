@@ -310,7 +310,7 @@
     const notices = [];
     for (const script of doc.querySelectorAll('script[src]')) {
       const path = script.getAttribute('src');
-      if ((path === 'music.js' && !audio) || (path === 'silver.js' && settings.template !== 'silver') ||
+      if ((path === 'music.js' && !audio) || (path === 'silver.js' && !['silver', 'silverheart'].includes(settings.template)) ||
           (path === 'fireworks.js' && settings.template !== 'fireworks') ||
           (path === 'vendor/hanzi-medians.js' && !/\p{Script=Han}/u.test(settings.greeting))) {
         script.remove();
