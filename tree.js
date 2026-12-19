@@ -1922,10 +1922,19 @@
       return;
     }
     if (silver) {
-      const { launch, chase } = silver.timing;
+      const { launch, summit, chase, decorateEnd } = silver.timing;
       silverOrnaments.update(elapsed, sceneYaw.value, motion.value, clock.value);
-      body.visible = ribbon.visible = silverRibbonCore.visible = floor.visible = elapsed >= launch;
-      silverTrunk.visible = elapsed >= launch;
+      body.visible = !realisticTheme && elapsed >= launch;
+      ribbon.visible = silverRibbonCore.visible = floor.visible = elapsed >= launch;
+      silverTrunk.visible = !realisticTheme && elapsed >= launch;
+      if (realisticTheme) {
+        const treeReveal = THREE.MathUtils.smoothstep(elapsed, summit - 0.18, decorateEnd + 0.18);
+        realisticTree.visible = treeReveal > 0.001;
+        realisticTree.scale.setScalar(Math.max(0.001, treeReveal));
+        realisticTree.rotation.y = sceneYaw.value * 0.16;
+      } else {
+        realisticTree.visible = false;
+      }
       silverRipples.visible = elapsed >= silver.contacts[0].time && elapsed < launch + 1.16;
       silverChase.visible = elapsed >= chase;
       renderLights();
