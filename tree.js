@@ -44,8 +44,9 @@
   const silver = template === 'silver' ? noelSilver : null;
   const fireworks = template === 'fireworks' ? noelFireworks : null;
   const starlight = template === 'starlight' ? true : null;
+  const silverHeart = template === 'silverheart';
   const nonHeartTemplate = Boolean(silver || fireworks || starlight);
-  const ready = fireworks?.ready ?? silver?.timing.ready ?? (starlight ? 10.35 : END);
+  const ready = fireworks?.ready ?? silver?.timing.ready ?? (starlight ? 10.35 : silverHeart ? END + 2.48 : END);
   const silverTiming = silver?.timing ?? { launch: START, summit: APEX, chase: COLORS_END, beadTravel: 1 };
   const silverTime = name => silverTiming[name].toFixed(2);
   const PINK = new THREE.Color(document.documentElement.dataset.treeTheme === 'pine' ? 0x8bd9a0 : 0xff9ed2);
@@ -1887,6 +1888,7 @@
     if (object.isLight) object.layers.enable(1);
   });
   const silverOrnaments = silver && silver.create(scene, camera, TREE_BOTTOM, TREE_TOP);
+  const silverHeartIntro = silverHeart ? noelSilver.create(scene, camera, TREE_BOTTOM, TREE_TOP, true) : null;
   const starlightShow = starlight && createStarlightShow(scene, camera, mobileQuality);
   const heartPhotoSlots = [0.190, 0.242, 0.438, 0.481, 0.658, 0.721];
   const heartPhotos = fireworks ? [] : noelPhotoFrames.photos.map((photo, index) => ({
@@ -2116,7 +2118,9 @@
     motion.value = reducedMotion.matches ? 0 : 1;
     clock.value = motion.value ? (now - start) / 1000 : 0;
     sceneYaw.value = noelInput.yaw * 0.73 + 0.27 * Math.sin(clock.value * 0.30);
-    intro.value = motion.value ? clock.value : ready;
+    const wallElapsed = motion.value ? clock.value : ready;
+    if (silverHeartIntro) silverHeartIntro.update(wallElapsed, sceneYaw.value, motion.value, clock.value);
+    intro.value = silverHeart ? Math.max(0, wallElapsed - 2.48) : wallElapsed;
     const elapsed = intro.value;
     if (fireworks || Math.abs(appliedZoom - noelInput.zoom) > 0.0001 ||
         Math.abs(appliedPitch - noelInput.pitch) > 0.0001) updateCamera();
