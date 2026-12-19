@@ -781,38 +781,28 @@
     const midPine = new THREE.MeshStandardMaterial({ color: 0x10452a, roughness: 0.92, side: THREE.DoubleSide });
     const lightPine = new THREE.MeshStandardMaterial({ color: 0x23633a, roughness: 0.88, side: THREE.DoubleSide });
     const tiers = [
-      { y: 0.08, h: 1.34, r: 2.12, branches: 34 },
-      { y: 0.62, h: 1.28, r: 1.88, branches: 32 },
-      { y: 1.20, h: 1.20, r: 1.60, branches: 30 },
-      { y: 1.78, h: 1.12, r: 1.32, branches: 28 },
-      { y: 2.34, h: 1.02, r: 1.02, branches: 26 },
+      { y: 0.08, h: 1.34, r: 2.02, branches: 40 },
+      { y: 0.62, h: 1.28, r: 1.80, branches: 38 },
+      { y: 1.20, h: 1.20, r: 1.55, branches: 36 },
+      { y: 1.78, h: 1.12, r: 1.29, branches: 32 },
+      { y: 2.34, h: 1.02, r: 1.02, branches: 28 },
       { y: 2.88, h: 0.92, r: 0.74, branches: 22 },
-      { y: 3.38, h: 0.82, r: 0.48, branches: 18 }
+      { y: 3.38, h: 0.82, r: 0.48, branches: 16 }
     ];
 
-    // Dark, irregular inner foliage gives the tree volume without a smooth cone silhouette.
-    tiers.forEach((tier, index) => {
-      const crown = new THREE.Mesh(
-        new THREE.ConeGeometry(tier.r * 0.72, tier.h * 0.78, 13, 2, false),
-        index % 3 === 0 ? deepPine : index % 3 === 1 ? midPine : lightPine
-      );
-      crown.position.y = tier.y + tier.h * 0.43;
-      crown.rotation.y = index * 0.37;
-      realisticTree.add(crown);
-    });
-
+    // Build the crown from irregular boughs rather than stacked geometric cones.
     const branchGeometry = new THREE.CylinderGeometry(0.009, 0.045, 1, 5, 1);
     const branchMaterial = new THREE.MeshStandardMaterial({ color: 0x315b36, roughness: 0.92 });
     const branchCount = tiers.reduce((sum, tier) => sum + tier.branches, 0);
     const branches = new THREE.InstancedMesh(branchGeometry, branchMaterial, branchCount);
-    const twigGeometry = new THREE.CylinderGeometry(0.006, 0.022, 1, 4, 1);
+    const twigGeometry = new THREE.CylinderGeometry(0.005, 0.020, 1, 4, 1);
     const twigMaterial = new THREE.MeshStandardMaterial({ color: 0x285333, roughness: 0.94 });
-    const twigCount = branchCount * 5;
+    const twigCount = branchCount * 7;
     const twigs = new THREE.InstancedMesh(twigGeometry, twigMaterial, twigCount);
-    const needleGeometry = new THREE.ConeGeometry(0.015, 0.29, 4, 1);
-    needleGeometry.translate(0, 0.135, 0);
-    const needleMaterial = new THREE.MeshStandardMaterial({ color: 0x1b6338, roughness: 0.88 });
-    const needleCount = count(5400, 2700);
+    const needleGeometry = new THREE.ConeGeometry(0.012, 0.25, 3, 1);
+    needleGeometry.translate(0, 0.115, 0);
+    const needleMaterial = new THREE.MeshStandardMaterial({ color: 0x205b34, roughness: 0.9 });
+    const needleCount = count(9000, 4800);
     const needles = new THREE.InstancedMesh(needleGeometry, needleMaterial, needleCount);
     const dummy = new THREE.Object3D();
     const up = new THREE.Vector3(0, 1, 0);
@@ -831,40 +821,40 @@
     for (let t = 0; t < tiers.length; t++) {
       const tier = tiers[t];
       for (let b = 0; b < tier.branches; b++) {
-        const angle = (b / tier.branches) * TAU + t * 0.31 + offset(0.08);
-        const y = tier.y + tier.h * (0.24 + Math.random() * 0.25);
+        const angle = (b / tier.branches) * TAU + t * 0.37 + offset(0.26);
+        const y = tier.y + tier.h * (0.20 + Math.random() * 0.32);
         const root = new THREE.Vector3(Math.cos(angle) * 0.10, y, Math.sin(angle) * 0.10);
-        const length = tier.r * (0.83 + Math.random() * 0.15);
-        const droop = 0.20 + Math.random() * 0.18;
+        const length = tier.r * (0.78 + Math.random() * 0.20);
+        const droop = 0.25 + Math.random() * 0.27;
         const tip = new THREE.Vector3(Math.cos(angle) * length, y - droop, Math.sin(angle) * length);
         placeSegment(branches, branchIndex++, root, tip, 1);
 
-        // Three upward/outward secondary sprays make each bough visibly layered.
-        for (let s = 0; s < 5; s++) {
-          const f = 0.24 + s * 0.145;
+        // Fine, alternating side sprays create the layered silhouette of natural fir boughs.
+        for (let s = 0; s < 7; s++) {
+          const f = 0.16 + s * 0.115;
           const base = root.clone().lerp(tip, f);
-          const side = (s - 2) * 0.14;
+          const side = (s - 3) * 0.105 + offset(0.08);
           const twigAngle = angle + side;
           const twigTip = base.clone().add(new THREE.Vector3(
-            Math.cos(twigAngle) * tier.r * (0.17 + Math.random() * 0.07),
-            0.08 + Math.random() * 0.09,
-            Math.sin(twigAngle) * tier.r * (0.17 + Math.random() * 0.07)
+            Math.cos(twigAngle) * tier.r * (0.12 + Math.random() * 0.07),
+            0.025 + Math.random() * 0.11,
+            Math.sin(twigAngle) * tier.r * (0.12 + Math.random() * 0.07)
           ));
           placeSegment(twigs, twigIndex++, base, twigTip, 0.72);
 
-          for (let k = 0; k < Math.ceil(needleCount / (branchCount * 5)); k++) {
+          for (let k = 0; k < Math.ceil(needleCount / (branchCount * 7)); k++) {
             if (needleIndex >= needleCount) break;
-            const fanAngle = twigAngle + offset(1.05);
+            const fanAngle = twigAngle + offset(0.92);
             const direction = new THREE.Vector3(
-              Math.cos(fanAngle) * (0.78 + Math.random() * 0.34),
-              -0.12 + Math.random() * 0.42,
-              Math.sin(fanAngle) * (0.78 + Math.random() * 0.34)
+              Math.cos(fanAngle) * (0.72 + Math.random() * 0.40),
+              -0.18 + Math.random() * 0.48,
+              Math.sin(fanAngle) * (0.72 + Math.random() * 0.40)
             ).normalize();
-            const at = base.clone().lerp(twigTip, 0.22 + Math.random() * 0.92);
-            at.addScaledVector(direction, Math.random() * 0.055);
+            const at = base.clone().lerp(twigTip, 0.12 + Math.random() * 1.02);
+            at.addScaledVector(direction, Math.random() * 0.045);
             dummy.position.copy(at);
             dummy.quaternion.setFromUnitVectors(up, direction);
-            const scale = 0.58 + Math.random() * 0.62;
+            const scale = 0.52 + Math.random() * 0.58;
             dummy.scale.set(scale, scale, scale);
             dummy.updateMatrix();
             needles.setMatrixAt(needleIndex++, dummy.matrix);
@@ -886,7 +876,7 @@
       new THREE.MeshStandardMaterial({ color: 0xffe7bd, metalness: 0.46, roughness: 0.22, emissive: 0x39220a })
     ];
     const baubleGeometry = new THREE.SphereGeometry(0.083, 14, 12);
-    for (let i = 0; i < 68; i++) {
+    for (let i = 0; i < 82; i++) {
       const tier = tiers[Math.floor(Math.random() * tiers.length)];
       const angle = i * 2.399963 + 0.4;
       const radius = tier.r * (0.78 + Math.random() * 0.17);
@@ -898,7 +888,7 @@
     // A small number of warm pin lights sit between the ornaments.
     const lightGeometry = new THREE.SphereGeometry(0.035, 8, 8);
     const lightMaterial = new THREE.MeshBasicMaterial({ color: 0xffd98a });
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 64; i++) {
       const tier = tiers[i % tiers.length];
       const angle = i * 2.399963;
       const radius = tier.r * (0.68 + (i % 4) * 0.07);
@@ -1748,9 +1738,12 @@
     const hit = photoRaycaster.intersectObjects(visibleFrames, true)
       .find(({ object }) => object.name === 'photo-print');
     if (!hit) return;
-    const holder = hit.object.parent;
-    const frame = heartPhotos.find(item => item.holder === holder);
-    if (frame) openTreePhotoViewer(frame.photo);
+    // The hit plane is nested inside the photo-frame group, which is nested in holder.
+    // Resolve the outer hanging-photo holder instead of comparing against hit.object.parent.
+    let holder = hit.object;
+    while (holder && !heartPhotos.some(item => item.holder === holder)) holder = holder.parent;
+    const frame = holder && heartPhotos.find(item => item.holder === holder);
+    if (frame?.photo?.src) openTreePhotoViewer(frame.photo);
   });
   const fireworksShow = fireworks && fireworks.create(scene, camera, {
     clock, intro, motion, sceneYaw, screenSize, pixelScale, pointScale, particleZoom, brush, brushActive
