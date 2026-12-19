@@ -1959,7 +1959,7 @@
     const open = smooth(elapsed, 0.62, START + 0.13);
     const glowFade = smooth(elapsed, START + 0.34, START + 1.21);
     const settle = smooth(elapsed, START + 0.88, IMPACT - 0.38);
-    const entrance = smooth(elapsed, 0, 0.38);
+    const entrance = silverHeart ? smooth(elapsed, 0.015, 0.095) : smooth(elapsed, 0, 0.38);
     const dissolveStart = START + 0.22;
     const dissolveEnd = START + 1.52;
     const dissolve = smooth(elapsed, dissolveStart, dissolveEnd);
