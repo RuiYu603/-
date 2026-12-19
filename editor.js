@@ -367,7 +367,7 @@
   }
 
   function download(html) {
-    const file = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const file = new Blob([html], { type: 'text/html' });
     const url = URL.createObjectURL(file);
     const link = document.createElement('a');
     link.href = url;
