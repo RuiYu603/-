@@ -418,12 +418,11 @@
     }
 
     float tipLightLevel() {
-      return smoothstep(${RIBBON_END}, ${RIBBON_END + 0.42}, elapsed);
+      return 0.0;
     }
 
     float tipLightAt(vec3 point) {
-      vec3 offset = point - vec3(0.0, ${TIP_LIGHT_Y}, 0.0);
-      return tipLightLevel() * exp(-8.0 * dot(offset, offset));
+      return 0.0;
     }
 
     float ribbonWidth(float h) {
