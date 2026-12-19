@@ -12,18 +12,6 @@
     --pink-soft:#ffc2da;
     --white:#fff5f9;
   }
-  :root[data-tree-theme="aurora"]{
-    --bg:#030b19;
-    --pink:#68f0d0;
-    --pink-soft:#c1fff0;
-    --white:#efffff;
-  }
-  :root[data-tree-theme="realistic"]{
-    --bg:#050b08;
-    --pink:#e6c27a;
-    --pink-soft:#fff0c7;
-    --white:#f5f3e8;
-  }
   *{margin:0;padding:0;box-sizing:border-box;}
   html,body{height:100%;}
   body{
@@ -43,8 +31,6 @@
   [data-tree-template="fireworks"][data-tree-theme="ice"]{--pink:#83caff;--pink-soft:#c4e7ff;}
   [data-tree-template="fireworks"][data-tree-theme="pine"]{--pink:#70cf9a;--pink-soft:#b3f5d0;}
   [data-tree-template="fireworks"][data-tree-theme="festive"]{--pink:#bdadff;--pink-soft:#ffdda2;}
-  [data-tree-template="fireworks"][data-tree-theme="aurora"]{--pink:#66e9d0;--pink-soft:#c5fff1;}
-  [data-tree-template="fireworks"][data-tree-theme="realistic"]{--pink:#e4c17b;--pink-soft:#fff0c9;}
   [data-tree-template="fireworks"] #sky{filter:sepia(.72);opacity:.66;}
   #sound-toggle{
     position:fixed;
@@ -163,6 +149,25 @@
     #scene{height:100%;}
   }
 
+  #tree-photo-viewer[hidden]{display:none;}
+  #tree-photo-viewer{
+    position:fixed;inset:0;z-index:20;display:grid;place-items:center;
+    padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right))
+      max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+    background:rgba(4,5,10,.92);backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+  }
+  #tree-photo-viewer-image{
+    display:block;max-width:100%;max-height:100%;object-fit:contain;
+    border-radius:5px;box-shadow:0 12px 48px #0009;
+  }
+  #tree-photo-viewer-close{
+    position:absolute;top:max(14px,env(safe-area-inset-top));
+    right:max(14px,env(safe-area-inset-right));width:44px;height:44px;
+    border:1px solid #ffffff70;border-radius:50%;background:#171019d9;
+    color:#fff;font:300 28px/1 sans-serif;cursor:pointer;
+  }
+  #tree-photo-viewer-close:focus-visible{outline:2px solid #fff;outline-offset:3px;}
   @media (orientation:portrait){
     .stage{
       display:block;
@@ -254,6 +259,11 @@
       </div>
     </div>
   </section>
+</div>
+
+<div id="tree-photo-viewer" hidden role="dialog" aria-modal="true" aria-label="照片预览">
+  <button id="tree-photo-viewer-close" type="button" aria-label="关闭照片预览">×</button>
+  <img id="tree-photo-viewer-image" alt="放大的照片">
 </div>
 
 <script src="vendor/three.min.js"></script>
