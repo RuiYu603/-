@@ -418,11 +418,12 @@
     }
 
     float tipLightLevel() {
-      return 0.0;
+      return smoothstep(${RIBBON_END}, ${RIBBON_END + 0.42}, elapsed);
     }
 
     float tipLightAt(vec3 point) {
-      return 0.0;
+      vec3 offset = point - vec3(0.0, ${TIP_LIGHT_Y}, 0.0);
+      return tipLightLevel() * exp(-8.0 * dot(offset, offset));
     }
 
     float ribbonWidth(float h) {
@@ -1110,7 +1111,7 @@
     realisticTree.add(leaderShoot);
 
     // The heart animation is the topper in the gift-and-heart template, so do not add a competing tree star.
-    if (!silver && template !== 'heart' && template !== 'starlight' && template !== 'silverheart') {
+    if (!silver && template !== 'heart' && template !== 'starlight') {
       const star = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.25, 1),
         new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.72 })
@@ -1958,7 +1959,7 @@
     const open = smooth(elapsed, 0.62, START + 0.13);
     const glowFade = smooth(elapsed, START + 0.34, START + 1.21);
     const settle = smooth(elapsed, START + 0.88, IMPACT - 0.38);
-    const entrance = silverHeart ? smooth(elapsed, 0.015, 0.095) : smooth(elapsed, 0, 0.38);
+    const entrance = smooth(elapsed, 0, 0.38);
     const dissolveStart = START + 0.22;
     const dissolveEnd = START + 1.52;
     const dissolve = smooth(elapsed, dissolveStart, dissolveEnd);
@@ -2112,7 +2113,7 @@
     sceneYaw.value = noelInput.yaw * 0.73 + 0.27 * Math.sin(clock.value * 0.30);
     const wallElapsed = motion.value ? clock.value : ready;
     if (silverHeartIntro) silverHeartIntro.update(wallElapsed, sceneYaw.value, motion.value, clock.value);
-    intro.value = silverHeart ? Math.max(0, wallElapsed - 4.92) : wallElapsed;
+    intro.value = silverHeart ? Math.max(0, wallElapsed - 2.18) : wallElapsed;
     const elapsed = intro.value;
     if (fireworks || Math.abs(appliedZoom - noelInput.zoom) > 0.0001 ||
         Math.abs(appliedPitch - noelInput.pitch) > 0.0001) updateCamera();
