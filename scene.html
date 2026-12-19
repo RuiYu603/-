@@ -339,6 +339,35 @@
   <img id="tree-photo-viewer-image" alt="放大的照片">
 </div>
 
+<script>
+(() => {
+  function showSceneError(message) {
+    let panel = document.getElementById('scene-diagnostic-error');
+    if (!panel) {
+      panel = document.createElement('pre');
+      panel.id = 'scene-diagnostic-error';
+      panel.style.cssText = 'position:fixed;z-index:99999;left:12px;right:12px;top:12px;max-height:42vh;overflow:auto;padding:14px;border:1px solid #ff8b9b;border-radius:10px;background:#210d18f2;color:#ffe8ed;font:12px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere';
+      document.body.append(panel);
+    }
+    panel.textContent = '圣诞树预览初始化错误：\n' + String(message).slice(0, 1800);
+  }
+  window.addEventListener('error', event => {
+    showSceneError(event.message || event.error?.stack || event.target?.src || '资源加载失败');
+  }, true);
+  window.addEventListener('unhandledrejection', event => {
+    showSceneError(event.reason?.stack || event.reason?.message || event.reason || '异步任务失败');
+  });
+  const originalError = console.error.bind(console);
+  console.error = (...args) => {
+    originalError(...args);
+    showSceneError(args.map(value => value?.stack || value?.message || String(value)).join('\\n'));
+  };
+  window.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    showSceneError('WebGL 绘图上下文丢失。请关闭其他高占用页面后重试。');
+  }, true);
+})();
+</script>
 <script src="vendor/three.min.js"></script>
 <script src="interaction.js"></script>
 <script src="vendor/hanzi-medians.js"></script>
