@@ -379,7 +379,7 @@
   }
 
   async function uploadShare(html) {
-    const { upload } = await import('https://esm.sh/@vercel/blob/client@2');
+    const { upload } = await import('https://esm.sh/@vercel/blob@2.0.0/client');
     const file = new Blob([html], { type: 'text/html;charset=utf-8' });
     const blob = await upload('shares/noel-' + Date.now() + '.html', file, {
       access: 'public',
