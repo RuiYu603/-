@@ -384,7 +384,8 @@ const noelSilver = (() => {
       }
       if (introOnly && elapsed >= contacts[1].time) {
         const settle = smoothstep(elapsed, contacts[1].time, contacts[1].time + 0.18);
-        starPoint.set(contacts[1].x, 0.27 + 0.028 * (1 - settle), contacts[1].z);
+        const lift = smoothstep(elapsed, 1.64, 1.82);
+        starPoint.set(contacts[1].x, 0.27 + 0.028 * (1 - settle) + 0.78 * lift, contacts[1].z);
       } else if (elapsed < timing.launch) {
         const [first, second] = contacts;
         if (elapsed < first.time) {
@@ -432,7 +433,7 @@ const noelSilver = (() => {
         const burstOut = 1 - smoothstep(burstAge, 0.44, 0.82);
         const burstAlpha = burstIn * burstOut;
         const second = contacts[1];
-        const target = new THREE.Vector3(0, 0.42, 0.10);
+        const target = new THREE.Vector3(second.x, 1.02, second.z);
         for (let i = 0; i < burstCount; i++) {
           const direction = burstDirections[i];
           const seed = burstSeeds[i];
