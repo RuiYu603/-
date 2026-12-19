@@ -43,8 +43,9 @@
   const template = document.documentElement.dataset.treeTemplate;
   const silver = template === 'silver' ? noelSilver : null;
   const fireworks = template === 'fireworks' ? noelFireworks : null;
-  const nonHeartTemplate = Boolean(silver || fireworks);
-  const ready = fireworks?.ready ?? silver?.timing.ready ?? END;
+  const starlight = template === 'starlight' ? true : null;
+  const nonHeartTemplate = Boolean(silver || fireworks || starlight);
+  const ready = fireworks?.ready ?? silver?.timing.ready ?? (starlight ? 10.35 : END);
   const silverTiming = silver?.timing ?? { launch: START, summit: APEX, chase: COLORS_END, beadTravel: 1 };
   const silverTime = name => silverTiming[name].toFixed(2);
   const PINK = new THREE.Color(document.documentElement.dataset.treeTheme === 'pine' ? 0x8bd9a0 : 0xff9ed2);
@@ -75,6 +76,178 @@
     ? [0xffd06f, 0xb51f32, 0xe9bd73, 0xfff0d0, 0x9f1728, 0xffe2a0]
     : [0xb5e9ff, 0xc4f8e5, 0xe1caff, 0xffd7a2, 0xffa9ca, 0xf4e6ff])
     .map(hex => new THREE.Color(hex));
+
+  function createStarlightShow(scene, camera, mobile) {
+    const palette = document.documentElement.dataset.treeTheme;
+    const colors = palette === 'ice'
+      ? { main: 0x8bdcff, soft: 0xb5c7ff, warm: 0xffd8f0 }
+      : palette === 'gold'
+        ? { main: 0xffc77b, soft: 0xffe3b0, warm: 0xffa6c8 }
+        : palette === 'realistic'
+          ? { main: 0xffd58a, soft: 0xffb4d0, warm: 0xfff0cf }
+          : { main: 0xf39acb, soft: 0xb6a5ff, warm: 0xffd7e9 };
+    const timing = { photosStart: 7.55, photosEnd: 9.55 };
+    const starCount = mobile ? 620 : 1120;
+    const starPositions = new Float32Array(starCount * 3);
+    const starSeeds = new Float32Array(starCount);
+    for (let i = 0; i < starCount; i++) {
+      starPositions[i * 3] = (Math.random() - 0.5) * 15.5;
+      starPositions[i * 3 + 1] = Math.random() * 8.2 - 0.2;
+      starPositions[i * 3 + 2] = -5.8 + Math.random() * 2.8;
+      starSeeds[i] = Math.random() * Math.PI * 2;
+    }
+    const starGeometry = new THREE.BufferGeometry();
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    starGeometry.setAttribute('seed', new THREE.BufferAttribute(starSeeds, 1));
+    const starMaterial = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, tint: { value: new THREE.Color(colors.soft) } },
+      vertexShader: `
+        attribute float seed;
+        uniform float time;
+        varying float glow;
+        void main() {
+          vec4 view = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * view;
+          float blink = 0.38 + 0.62 * pow(0.5 + 0.5 * sin(time * (0.7 + fract(seed) * 1.8) + seed), 5.0);
+          glow = blink;
+          gl_PointSize = clamp((1.0 + 2.2 * fract(seed * 0.71)) * (10.0 / -view.z), 0.65, 5.2);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 tint;
+        varying float glow;
+        void main() {
+          vec2 p = gl_PointCoord - 0.5;
+          float d = length(p);
+          float core = 1.0 - smoothstep(0.03, 0.5, d);
+          float ray = exp(-abs(p.x) * 34.0) + exp(-abs(p.y) * 34.0);
+          float alpha = (core * 0.72 + ray * 0.12) * glow;
+          if (alpha < 0.025) discard;
+          gl_FragColor = vec4(tint * (0.72 + core * 0.62), alpha);
+        }
+      `,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    const stars = new THREE.Points(starGeometry, starMaterial);
+    stars.frustumCulled = false;
+    stars.renderOrder = -5;
+    scene.add(stars);
+
+    const nebulaMaterial = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, colorA: { value: new THREE.Color(colors.main) },
+        colorB: { value: new THREE.Color(colors.soft) }, colorC: { value: new THREE.Color(colors.warm) } },
+      vertexShader: `
+        varying vec2 uvPoint;
+        void main() {
+          uvPoint = uv;
+          vec3 p = position;
+          p.z += 0.10 * sin(p.x * 1.3 + uv.y * 3.0);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float time;
+        uniform vec3 colorA, colorB, colorC;
+        varying vec2 uvPoint;
+        void main() {
+          vec2 p = uvPoint - 0.5;
+          float cloudA = exp(-dot((p - vec2(-0.20, 0.10)) * vec2(2.1, 3.0), (p - vec2(-0.20, 0.10)) * vec2(2.1, 3.0)) * 2.4);
+          float cloudB = exp(-dot((p - vec2(0.24, -0.06)) * vec2(2.6, 2.0), (p - vec2(0.24, -0.06)) * vec2(2.6, 2.0)) * 2.8);
+          float wave = 0.72 + 0.28 * sin(time * 0.24 + p.x * 9.0 + sin(p.y * 8.0));
+          float edge = smoothstep(0.0, 0.22, uvPoint.y) * (1.0 - smoothstep(0.76, 1.0, uvPoint.y));
+          edge *= smoothstep(0.0, 0.16, uvPoint.x) * (1.0 - smoothstep(0.84, 1.0, uvPoint.x));
+          vec3 color = colorA * cloudA + colorB * cloudB + colorC * (cloudA * cloudB * 0.42);
+          gl_FragColor = vec4(color * wave * 1.7, (cloudA * 0.11 + cloudB * 0.10) * edge * wave);
+        }
+      `,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+    const nebula = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 7.2, 36, 18), nebulaMaterial);
+    nebula.position.set(0, 3.0, -4.45);
+    nebula.renderOrder = -6;
+    scene.add(nebula);
+
+    const rings = [2.72, 1.88, 1.12].map((radius, index) => {
+      const material = new THREE.MeshBasicMaterial({
+        color: [colors.main, colors.soft, colors.warm][index],
+        transparent: true, opacity: [0.46, 0.30, 0.23][index],
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, index === 0 ? 0.009 : 0.006, 5, 180), material);
+      ring.rotation.x = Math.PI / 2 + (index - 1) * 0.13;
+      ring.rotation.z = (index - 1) * 0.19;
+      ring.position.y = index === 0 ? 0.18 : index === 1 ? 2.05 : 3.20;
+      ring.renderOrder = 2;
+      scene.add(ring);
+      return ring;
+    });
+
+    const heartPoints = [];
+    for (let i = 0; i <= 80; i++) {
+      const t = i / 80 * Math.PI * 2;
+      const x = 16 * Math.sin(t) ** 3 / 31;
+      const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 31;
+      heartPoints.push(new THREE.Vector3(x * 0.62, 5.76 + y * 0.62, -0.72));
+    }
+    const heartMaterial = new THREE.LineBasicMaterial({ color: colors.warm, transparent: true, opacity: 0.88 });
+    const constellation = new THREE.Line(new THREE.BufferGeometry().setFromPoints(heartPoints), heartMaterial);
+    constellation.renderOrder = 8;
+    scene.add(constellation);
+    const heartStars = new THREE.Points(
+      new THREE.BufferGeometry().setFromPoints(heartPoints.filter((_, i) => i % 5 === 0)),
+      new THREE.PointsMaterial({ color: colors.warm, size: 0.065, transparent: true,
+        opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
+    );
+    heartStars.renderOrder = 9;
+    scene.add(heartStars);
+
+    const cometTrail = new THREE.BufferGeometry();
+    const trailPositions = new Float32Array(42 * 3);
+    cometTrail.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+    const trailMaterial = new THREE.LineBasicMaterial({ color: colors.main, transparent: true, opacity: 0.72 });
+    const trail = new THREE.Line(cometTrail, trailMaterial);
+    trail.frustumCulled = false;
+    trail.renderOrder = 7;
+    scene.add(trail);
+    const comet = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10),
+      new THREE.MeshBasicMaterial({ color: colors.warm }));
+    comet.renderOrder = 8;
+    scene.add(comet);
+
+    function update(elapsed, yaw, motion, time) {
+      starMaterial.uniforms.time.value = time;
+      nebulaMaterial.uniforms.time.value = time;
+      rings[0].rotation.z += 0.0007 * motion;
+      rings[1].rotation.z -= 0.0011 * motion;
+      rings[2].rotation.y += 0.0008 * motion;
+      const pulse = 1 + 0.045 * Math.sin(time * 1.7) * motion;
+      constellation.scale.setScalar(pulse);
+      heartStars.scale.setScalar(pulse);
+      constellation.rotation.y = -yaw * 0.18;
+      heartStars.rotation.y = constellation.rotation.y;
+      heartMaterial.opacity = 0.58 + 0.30 * (0.5 + 0.5 * Math.sin(time * 1.8));
+      const cycle = (time * 0.105) % 1;
+      const headX = -5.4 + cycle * 10.8;
+      const headY = 4.35 + Math.sin(cycle * Math.PI * 2) * 0.72;
+      comet.position.set(headX, headY, -1.45);
+      for (let i = 0; i < 42; i++) {
+        const t = i / 41;
+        trailPositions[i * 3] = headX - t * 0.88;
+        trailPositions[i * 3 + 1] = headY - t * 0.48 + Math.sin((cycle - t * 0.08) * Math.PI * 2) * 0.08;
+        trailPositions[i * 3 + 2] = -1.45 - t * 0.02;
+      }
+      cometTrail.attributes.position.needsUpdate = true;
+      comet.visible = cycle > 0.02 && cycle < 0.98;
+      trail.visible = comet.visible;
+    }
+
+    return {
+      update,
+      photoProgress: elapsed => THREE.MathUtils.smoothstep(elapsed, timing.photosStart, timing.photosEnd)
+    };
+  }
+
   const sample = list => list[Math.floor(Math.random() * list.length)];
   const offset = spread => (Math.random() - 0.5) * spread;
   const clock = { value: 0 };
@@ -918,7 +1091,7 @@
     realisticTree.add(leaderShoot);
 
     // The heart animation is the topper in the gift-and-heart template, so do not add a competing tree star.
-    if (!silver && template !== 'heart') {
+    if (!silver && template !== 'heart' && template !== 'starlight') {
       const star = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.25, 1),
         new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.72 })
@@ -1695,6 +1868,7 @@
     if (object.isLight) object.layers.enable(1);
   });
   const silverOrnaments = silver && silver.create(scene, camera, TREE_BOTTOM, TREE_TOP);
+  const starlightShow = starlight && createStarlightShow(scene, camera, mobileQuality);
   const heartPhotoSlots = [0.190, 0.242, 0.438, 0.481, 0.658, 0.721];
   const heartPhotos = fireworks ? [] : noelPhotoFrames.photos.map((photo, index) => ({
     holder: noelPhotoFrames.hang(photo, scene), photo, height: heartPhotoSlots[index]
@@ -1934,6 +2108,23 @@
     stepBrush(now, elapsed);
     if (fireworksShow) {
       fireworksShow.update(elapsed, motion.value);
+      renderLights();
+      return;
+    }
+    if (starlightShow) {
+      starlightShow.update(elapsed, sceneYaw.value, motion.value, clock.value);
+      const treeReveal = THREE.MathUtils.smoothstep(elapsed, GATHER_START + 0.12, GATHER_END + 0.30);
+      body.visible = !realisticTheme && elapsed >= GATHER_START;
+      ribbon.visible = elapsed >= COLORS_END;
+      floor.visible = elapsed >= STORM_START;
+      if (realisticTheme) {
+        realisticTree.visible = treeReveal > 0.001;
+        realisticTree.scale.setScalar(Math.max(0.001, treeReveal));
+        realisticTree.rotation.y = sceneYaw.value * 0.16;
+      } else {
+        realisticTree.visible = false;
+      }
+      if (heartPhotos.length) animateHeartPhotos(elapsed, starlightShow.photoProgress(elapsed));
       renderLights();
       return;
     }
