@@ -352,7 +352,16 @@
     panel.textContent = '圣诞树预览初始化错误：\n' + String(message).slice(0, 1800);
   }
   window.addEventListener('error', event => {
-    showSceneError(event.message || event.error?.stack || event.target?.src || '资源加载失败');
+    const details = [];
+    if (event.error?.stack) details.push(event.error.stack);
+    if (event.filename) details.push('文件：' + event.filename);
+    if (event.lineno) details.push('行：' + event.lineno + '，列：' + (event.colno || 0));
+    if (event.target && event.target !== window) {
+      details.push('资源：' + (event.target.src || event.target.href || event.target.tagName || '未知资源'));
+    }
+    if (event.message && event.message !== 'Script error.') details.push('错误：' + event.message);
+    if (event.message === 'Script error.') details.push('错误：Script error.（浏览器隐藏了异常详情；请根据上面的文件和行列定位）');
+    showSceneError(details.join('\\n') || '资源加载失败（未提供更多错误信息）');
   }, true);
   window.addEventListener('unhandledrejection', event => {
     showSceneError(event.reason?.stack || event.reason?.message || event.reason || '异步任务失败');
