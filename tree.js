@@ -1251,14 +1251,7 @@
     };
   });
 
-  const tipColors = [0xf478b2, 0xffbadb, 0xffe2ef, 0xfff5fa].map(hex => new THREE.Color(hex));
-  const tipLight = null; // Remove the decorative glowing orb at the tree apex.
-    point: [0, TIP_LIGHT_Y, 0],
-    color: tipColors[i],
-    size: [95, 52, 23, 11][i],
-    style: 6,
-    sequence: [0.27, 0.74, 1.25, 1.46][i]
-  }));
+  // Decorative tree-apex light removed; no replacement orb is created.
 
   const floor = fireworks ? null : addLayer(5, count(9100, 4920), i => {
     const spiral = i % 6 < 4;
