@@ -214,7 +214,7 @@
     trail.renderOrder = 7;
     scene.add(trail);
     const comet = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12),
-      new THREE.MeshBasicMaterial({ color: colors.warm }));
+      new THREE.MeshBasicMaterial({ color: colors.warm, transparent: true, opacity: 0 }));
     comet.renderOrder = 8;
     comet.visible = false;
     scene.add(comet);
