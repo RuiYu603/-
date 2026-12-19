@@ -11,6 +11,8 @@
   const silverTheme = document.getElementById('silver-theme');
   const fireworksOptions = document.getElementById('fireworks-options');
   const fireworksTheme = document.getElementById('fireworks-theme');
+  const starlightOptions = document.getElementById('starlight-options');
+  const starlightTheme = document.getElementById('starlight-theme');
   const photoFile = document.getElementById('photo-file');
   const photoList = document.getElementById('photo-list');
   const photoCount = document.getElementById('photo-count');
@@ -54,6 +56,7 @@
     themes.hidden = themes.disabled = template.value !== 'heart';
     silverOptions.hidden = template.value !== 'silver';
     fireworksOptions.hidden = template.value !== 'fireworks';
+    starlightOptions.hidden = template.value !== 'starlight';
     updateActionButtons();
   }
 
@@ -378,7 +381,7 @@
       greeting: greeting.value.trim(),
       poem: poem.value.replace(/\r\n?/gu, '\n'),
       template: template.value,
-      theme: isSilver ? silverTheme.value : template.value === 'fireworks' ? fireworksTheme.value : form.elements['tree-theme'].value,
+      theme: isSilver ? silverTheme.value : template.value === 'fireworks' ? fireworksTheme.value : template.value === 'starlight' ? starlightTheme.value : form.elements['tree-theme'].value,
       photos: photos.map(({ src, aspect }) => ({ src, aspect })),
       mode: musicMode.value
     };
