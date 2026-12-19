@@ -12,6 +12,18 @@
     --pink-soft:#ffc2da;
     --white:#fff5f9;
   }
+  :root[data-tree-theme="aurora"]{
+    --bg:#030b19;
+    --pink:#68f0d0;
+    --pink-soft:#c1fff0;
+    --white:#efffff;
+  }
+  :root[data-tree-theme="realistic"]{
+    --bg:#050b08;
+    --pink:#e6c27a;
+    --pink-soft:#fff0c7;
+    --white:#f5f3e8;
+  }
   *{margin:0;padding:0;box-sizing:border-box;}
   html,body{height:100%;}
   body{
@@ -31,6 +43,8 @@
   [data-tree-template="fireworks"][data-tree-theme="ice"]{--pink:#83caff;--pink-soft:#c4e7ff;}
   [data-tree-template="fireworks"][data-tree-theme="pine"]{--pink:#70cf9a;--pink-soft:#b3f5d0;}
   [data-tree-template="fireworks"][data-tree-theme="festive"]{--pink:#bdadff;--pink-soft:#ffdda2;}
+  [data-tree-template="fireworks"][data-tree-theme="aurora"]{--pink:#66e9d0;--pink-soft:#c5fff1;}
+  [data-tree-template="fireworks"][data-tree-theme="realistic"]{--pink:#e4c17b;--pink-soft:#fff0c9;}
   [data-tree-template="fireworks"] #sky{filter:sepia(.72);opacity:.66;}
   #sound-toggle{
     position:fixed;
@@ -149,6 +163,57 @@
     #scene{height:100%;}
   }
 
+  @media (orientation:portrait){
+    .stage{
+      display:block;
+      height:100vh;
+      height:100dvh;
+      padding:0;
+    }
+    .canvas-wrap{position:absolute;inset:0;}
+    #scene{inset:0;width:100%;height:100%;transform:none;}
+    .handwriting-panel,.wish-panel{
+      position:absolute;
+      left:50%;
+      transform:translateX(-50%);
+    }
+    .handwriting-panel{
+      top:max(10px,env(safe-area-inset-top));
+      width:min(85%,420px);
+    }
+    .wish-panel{
+      bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px));
+      width:min(90%,420px);
+      text-align:center;
+    }
+    #sound-toggle ~ .stage .wish-panel{
+      bottom:max(62px,calc(env(safe-area-inset-bottom) + 50px));
+    }
+    .wish-panel.tree-ready{opacity:1;visibility:visible;}
+    .wish-panel[aria-hidden="true"]{display:none;}
+    .tree-ready .poem-track{animation-play-state:running;animation-delay:0s;}
+    .poem-window{
+      --poem-height:clamp(130px,23vh,215px);
+      --poem-height:clamp(130px,23dvh,215px);
+      height:var(--poem-height);
+      background:radial-gradient(ellipse at center,#080910b3 2%,#08091073 56%,transparent 86%);
+    }
+    .poem-copy{
+      min-height:var(--poem-height);
+      padding:17px 10% 38px;
+      font-size:clamp(15px,3.8vw,18px);
+      font-weight:400;
+      text-shadow:0 1px 5px #080910,0 2px 12px #080910;
+    }
+    .poem-copy p{margin-bottom:1em;}
+    .tree-ready .poem-window:focus-visible .poem-track{animation-play-state:paused;}
+  }
+  @media (orientation:portrait) and (prefers-reduced-motion:no-preference){
+    .wish-panel{pointer-events:none;}
+  }
+  @media (orientation:portrait) and (prefers-reduced-motion:reduce){
+    .poem-window{touch-action:pan-y;overscroll-behavior:contain;}
+  }
   #tree-photo-viewer[hidden]{display:none;}
   #tree-photo-viewer{
     position:fixed;inset:0;z-index:20;display:grid;place-items:center;
@@ -219,6 +284,7 @@
   @media (orientation:portrait) and (prefers-reduced-motion:reduce){
     .poem-window{touch-action:pan-y;overscroll-behavior:contain;}
   }
+
 </style>
 </head>
 <body>
