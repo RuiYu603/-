@@ -781,13 +781,13 @@
     const midPine = new THREE.MeshStandardMaterial({ color: 0x10452a, roughness: 0.92, side: THREE.DoubleSide });
     const lightPine = new THREE.MeshStandardMaterial({ color: 0x23633a, roughness: 0.88, side: THREE.DoubleSide });
     const tiers = [
-      { y: 0.08, h: 1.34, r: 2.02, branches: 40 },
-      { y: 0.62, h: 1.28, r: 1.80, branches: 38 },
-      { y: 1.20, h: 1.20, r: 1.55, branches: 36 },
-      { y: 1.78, h: 1.12, r: 1.29, branches: 32 },
-      { y: 2.34, h: 1.02, r: 1.02, branches: 28 },
-      { y: 2.88, h: 0.92, r: 0.74, branches: 22 },
-      { y: 3.38, h: 0.82, r: 0.48, branches: 16 }
+      { y: 0.08, h: 1.34, r: 2.02, branches: 46 },
+      { y: 0.62, h: 1.28, r: 1.80, branches: 44 },
+      { y: 1.20, h: 1.20, r: 1.55, branches: 40 },
+      { y: 1.78, h: 1.12, r: 1.29, branches: 36 },
+      { y: 2.34, h: 1.02, r: 1.02, branches: 32 },
+      { y: 2.88, h: 0.92, r: 0.74, branches: 26 },
+      { y: 3.38, h: 0.82, r: 0.48, branches: 20 }
     ];
 
     // Build the crown from irregular boughs rather than stacked geometric cones.
@@ -797,12 +797,12 @@
     const branches = new THREE.InstancedMesh(branchGeometry, branchMaterial, branchCount);
     const twigGeometry = new THREE.CylinderGeometry(0.005, 0.020, 1, 4, 1);
     const twigMaterial = new THREE.MeshStandardMaterial({ color: 0x285333, roughness: 0.94 });
-    const twigCount = branchCount * 7;
+    const twigCount = branchCount * 8;
     const twigs = new THREE.InstancedMesh(twigGeometry, twigMaterial, twigCount);
-    const needleGeometry = new THREE.ConeGeometry(0.012, 0.25, 3, 1);
-    needleGeometry.translate(0, 0.115, 0);
-    const needleMaterial = new THREE.MeshStandardMaterial({ color: 0x205b34, roughness: 0.9 });
-    const needleCount = count(9000, 4800);
+    const needleGeometry = new THREE.ConeGeometry(0.014, 0.34, 4, 1);
+    needleGeometry.translate(0, 0.16, 0);
+    const needleMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.98, metalness: 0.0, vertexColors: false });
+    const needleCount = count(32000, 17000);
     const needles = new THREE.InstancedMesh(needleGeometry, needleMaterial, needleCount);
     const dummy = new THREE.Object3D();
     const up = new THREE.Vector3(0, 1, 0);
@@ -830,8 +830,8 @@
         placeSegment(branches, branchIndex++, root, tip, 1);
 
         // Fine, alternating side sprays create the layered silhouette of natural fir boughs.
-        for (let s = 0; s < 7; s++) {
-          const f = 0.16 + s * 0.115;
+        for (let s = 0; s < 8; s++) {
+          const f = 0.12 + s * 0.105;
           const base = root.clone().lerp(tip, f);
           const side = (s - 3) * 0.105 + offset(0.08);
           const twigAngle = angle + side;
@@ -842,7 +842,7 @@
           ));
           placeSegment(twigs, twigIndex++, base, twigTip, 0.72);
 
-          for (let k = 0; k < Math.ceil(needleCount / (branchCount * 7)); k++) {
+          for (let k = 0; k < Math.ceil(needleCount / twigCount); k++) {
             if (needleIndex >= needleCount) break;
             const fanAngle = twigAngle + offset(0.92);
             const direction = new THREE.Vector3(
@@ -854,10 +854,17 @@
             at.addScaledVector(direction, Math.random() * 0.045);
             dummy.position.copy(at);
             dummy.quaternion.setFromUnitVectors(up, direction);
-            const scale = 0.52 + Math.random() * 0.58;
+            const scale = 0.72 + Math.random() * 0.72;
             dummy.scale.set(scale, scale, scale);
             dummy.updateMatrix();
-            needles.setMatrixAt(needleIndex++, dummy.matrix);
+            needles.setMatrixAt(needleIndex, dummy.matrix);
+            const needleShade = new THREE.Color().setHSL(
+              0.315 + Math.random() * 0.055,
+              0.34 + Math.random() * 0.24,
+              0.105 + Math.random() * 0.105
+            );
+            needles.setColorAt(needleIndex, needleShade);
+            needleIndex++;
           }
         }
       }
@@ -868,6 +875,7 @@
     branches.instanceMatrix.needsUpdate = true;
     twigs.instanceMatrix.needsUpdate = true;
     needles.instanceMatrix.needsUpdate = true;
+    if (needles.instanceColor) needles.instanceColor.needsUpdate = true;
     realisticTree.add(branches, twigs, needles);
 
     const ornamentMaterials = [
@@ -904,12 +912,14 @@
     leaderShoot.position.y = 4.25;
     realisticTree.add(leaderShoot);
 
-    const star = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.25, 1),
-      new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.72 })
-    );
-    star.position.y = 4.83;
-    realisticTree.add(star);
+    if (!silver) {
+      const star = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.25, 1),
+        new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.72 })
+      );
+      star.position.y = 4.83;
+      realisticTree.add(star);
+    }
   }
 
   const meteor = nonHeartTemplate ? null : addLayer(1, 610, i => {
