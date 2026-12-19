@@ -1111,7 +1111,7 @@
     realisticTree.add(leaderShoot);
 
     // The heart animation is the topper in the gift-and-heart template, so do not add a competing tree star.
-    if (!silver && template !== 'heart' && template !== 'starlight') {
+    if (!silver && template !== 'heart' && template !== 'starlight' && template !== 'silverheart') {
       const star = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.25, 1),
         new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.72 })
