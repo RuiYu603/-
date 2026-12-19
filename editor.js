@@ -196,12 +196,18 @@
           // On the hosted editor, use the current tree.js source instead of a stale bundled copy.
           if (location.protocol !== 'file:') {
             try {
-              const [treeResponse, sceneResponse] = await Promise.all([
+              const [treeResponse, sceneResponse, silverResponse, fireworksResponse] = await Promise.all([
                 fetch(new URL('tree.js', document.baseURI), { cache: 'no-store' }),
-                fetch(new URL('scene.html', document.baseURI), { cache: 'no-store' })
+                fetch(new URL('scene.html', document.baseURI), { cache: 'no-store' }),
+                fetch(new URL('silver.js', document.baseURI), { cache: 'no-store' }),
+                fetch(new URL('fireworks.js', document.baseURI), { cache: 'no-store' })
               ]);
-              if (!treeResponse.ok || !sceneResponse.ok) throw new Error('HTTP ' + treeResponse.status + '/' + sceneResponse.status);
+              if (![treeResponse, sceneResponse, silverResponse, fireworksResponse].every(response => response.ok)) {
+                throw new Error('无法读取最新作品脚本资源。');
+              }
               window.noelExportAssets.scripts['tree.js'] = await treeResponse.text();
+              window.noelExportAssets.scripts['silver.js'] = await silverResponse.text();
+              window.noelExportAssets.scripts['fireworks.js'] = await fireworksResponse.text();
               window.noelExportAssets.scene = await sceneResponse.text();
             } catch (error) {
               reject(new Error('无法读取最新圣诞树资源，请刷新页面后重试。'));
