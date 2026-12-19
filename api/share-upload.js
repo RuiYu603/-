@@ -10,11 +10,11 @@ export default async function handler(request, response) {
       body: request.body,
       request,
       onBeforeGenerateToken: async (pathname) => {
-        if (!pathname.startsWith('shares/') || !pathname.endsWith('.html')) {
-          throw new Error('Only Christmas share pages can be uploaded.');
+        if (!pathname.startsWith('shares/') || !pathname.endsWith('.txt')) {
+          throw new Error('Only Christmas share data can be uploaded.');
         }
         return {
-          allowedContentTypes: ['text/html'],
+          allowedContentTypes: ['text/plain'],
           maximumSizeInBytes: 25 * 1024 * 1024,
           addRandomSuffix: true
         };
