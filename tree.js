@@ -2112,7 +2112,7 @@
     sceneYaw.value = noelInput.yaw * 0.73 + 0.27 * Math.sin(clock.value * 0.30);
     const wallElapsed = motion.value ? clock.value : ready;
     if (silverHeartIntro) silverHeartIntro.update(wallElapsed, sceneYaw.value, motion.value, clock.value);
-    intro.value = silverHeart ? Math.max(0, wallElapsed - 5.15) : wallElapsed;
+    intro.value = silverHeart ? Math.max(0, wallElapsed - 4.95) : wallElapsed;
     const elapsed = intro.value;
     if (fireworks || Math.abs(appliedZoom - noelInput.zoom) > 0.0001 ||
         Math.abs(appliedPitch - noelInput.pitch) > 0.0001) updateCamera();
