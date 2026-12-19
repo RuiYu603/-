@@ -1,6 +1,6 @@
-const { handleUpload } = require('@vercel/blob/client');
+import { handleUpload } from '@vercel/blob/client';
 
-module.exports = async function handler(request, response) {
+export default async function handler(request, response) {
   if (request.method !== 'POST') {
     return response.status(405).json({ error: 'Method not allowed' });
   }
@@ -25,4 +25,4 @@ module.exports = async function handler(request, response) {
   } catch (error) {
     return response.status(400).json({ error: error.message || 'Upload authorization failed' });
   }
-};
+}
