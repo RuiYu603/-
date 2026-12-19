@@ -1466,7 +1466,7 @@
   const silverOrnaments = silver && silver.create(scene, camera, TREE_BOTTOM, TREE_TOP);
   const heartPhotoSlots = [0.190, 0.242, 0.438, 0.481, 0.658, 0.721];
   const heartPhotos = nonHeartTemplate ? [] : noelPhotoFrames.photos.map((photo, index) => ({
-    holder: noelPhotoFrames.hang(photo, scene), height: heartPhotoSlots[index]
+    holder: noelPhotoFrames.hang(photo, scene), photo, height: heartPhotoSlots[index]
   }));
 
   // Open the original uploaded photo when its hanging print is tapped.
