@@ -380,12 +380,12 @@
 
   async function uploadShare(html) {
     const { upload } = await import('https://esm.sh/@vercel/blob@2.0.0/client');
-    const file = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const blob = await upload('shares/noel-' + Date.now() + '.html', file, {
+    const file = new Blob([html], { type: 'text/plain;charset=utf-8' });
+    const blob = await upload('shares/noel-' + Date.now() + '.txt', file, {
       access: 'public',
       handleUploadUrl: '/api/share-upload'
     });
-    return blob.url;
+    return new URL('/api/share?url=' + encodeURIComponent(blob.url), location.origin).href;
   }
 
   copyShareLink.addEventListener('click', async () => {
