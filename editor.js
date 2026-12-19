@@ -29,6 +29,10 @@
   const musicCaption = document.getElementById('music-caption');
   const previewButton = document.getElementById('preview-button');
   const exportButton = document.getElementById('export-button');
+  const shareButton = document.getElementById('share-button');
+  const shareResult = document.getElementById('share-result');
+  const shareUrl = document.getElementById('share-url');
+  const copyShareLink = document.getElementById('copy-share-link');
   const status = document.getElementById('editor-status');
   const previewAudio = new Audio();
   previewAudio.volume = 0.5;
@@ -64,7 +68,7 @@
   showTemplateOptions();
 
   function updateActionButtons() {
-    previewButton.disabled = exportButton.disabled = busy || readingPhotos;
+    previewButton.disabled = exportButton.disabled = shareButton.disabled = busy || readingPhotos;
   }
 
   function renderPhotoList() {
@@ -374,8 +378,32 @@
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
+  async function uploadShare(html) {
+    const { upload } = await import('https://esm.sh/@vercel/blob/client@2');
+    const file = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const blob = await upload('shares/noel-' + Date.now() + '.html', file, {
+      access: 'public',
+      handleUploadUrl: '/api/share-upload',
+      addRandomSuffix: true
+    });
+    return blob.url;
+  }
+
+  copyShareLink.addEventListener('click', async () => {
+    if (!shareUrl.value) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl.value);
+      report('分享链接已复制，可以粘贴到微信。');
+    } catch {
+      shareUrl.focus();
+      shareUrl.select();
+      const copied = document.execCommand('copy');
+      report(copied ? '分享链接已复制，可以粘贴到微信。' : '请长按链接输入框，选择复制。');
+    }
+  });
+
   async function apply(action) {
-    if (previewButton.disabled || !form.reportValidity()) return;
+    if (busy || readingPhotos || !form.reportValidity()) return;
     const isSilver = template.value === 'silver';
     const settings = {
       greeting: greeting.value.trim(),
@@ -395,7 +423,8 @@
     if (action === 'preview') startPreviewMusic(settings.mode, settings.mode === 'custom' ? selectedFile : undefined);
     busy = true;
     updateActionButtons();
-    report(action === 'preview' ? '正在更新预览…' : '正在打包 HTML…');
+    report(action === 'preview' ? '正在更新预览…' : action === 'share' ? '正在生成作品分享链接…' : '正在打包 HTML…');
+    if (action === 'share') shareResult.hidden = true;
     try {
       const [assets, custom] = await Promise.all([
         loadAssets(),
@@ -404,7 +433,12 @@
       const audio = settings.mode === 'default' ? assets.audio : custom;
       const html = buildDocument(settings, assets, audio, action === 'preview');
       if (action === 'preview') playPreview(html);
-      else {
+      else if (action === 'share') {
+        const url = await uploadShare(html);
+        shareUrl.value = url;
+        shareResult.hidden = false;
+        report('分享链接已生成。复制后发送到微信即可。');
+      } else {
         download(html);
         report('已开始下载，可离线打开成品 HTML。');
       }
@@ -421,4 +455,5 @@
     void apply('preview');
   });
   exportButton.addEventListener('click', () => { void apply('export'); });
+  shareButton.addEventListener('click', () => { void apply('share'); });
 })();
