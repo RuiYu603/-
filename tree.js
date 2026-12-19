@@ -47,10 +47,12 @@
   const ready = fireworks?.ready ?? silver?.timing.ready ?? END;
   const silverTiming = silver?.timing ?? { launch: START, summit: APEX, chase: COLORS_END, beadTravel: 1 };
   const silverTime = name => silverTiming[name].toFixed(2);
-  const PINK = new THREE.Color(0xff9ed2);
+  const PINK = new THREE.Color(document.documentElement.dataset.treeTheme === 'pine' ? 0x8bd9a0 : 0xff9ed2);
   const HEART = new THREE.Color(0xffa9d3);
-  const themes = new Map([['gold', 0xffac45], ['ice', 0x67cbff], ['pine', 0x58e798]]);
+  const themes = new Map([['gold', 0xffac45], ['ice', 0x67cbff], ['pine', 0x58e798], ['aurora', 0x63e7d7], ['realistic', 0x3f8f54]]);
   const themeName = document.documentElement.dataset.treeTheme;
+  const realisticTheme = themeName === 'realistic';
+  const auroraTheme = { value: themeName === 'aurora' };
   const theme = silver ? undefined : themes.get(themeName);
   const festiveTheme = { value: !silver && themeName === 'festive' };
   const silverTints = new Map([
@@ -63,9 +65,15 @@
     const luminance = r * 0.2126 + g * 0.7152 + b * 0.0722;
     themeTint.value.set(r, g, b).divideScalar(luminance);
   }
-  const leaves = [0xffc1e3, 0xffd3ea, 0xffe5f2, 0xf3bada, 0xf5aed7, 0xeccbea]
+  const leaves = (realisticTheme
+    ? [0x092b1c, 0x104329, 0x185333, 0x21663b, 0x2c7544, 0x3c8650]
+    : themeName === 'pine'
+      ? [0x123f2c, 0x185438, 0x216b43, 0x2b8050, 0x397e50, 0x4b9860]
+      : [0xffc1e3, 0xffd3ea, 0xffe5f2, 0xf3bada, 0xf5aed7, 0xeccbea])
     .map(hex => new THREE.Color(hex));
-  const ornaments = [0xb5e9ff, 0xc4f8e5, 0xe1caff, 0xffd7a2, 0xffa9ca, 0xf4e6ff]
+  const ornaments = (realisticTheme
+    ? [0xffd06f, 0xb51f32, 0xe9bd73, 0xfff0d0, 0x9f1728, 0xffe2a0]
+    : [0xb5e9ff, 0xc4f8e5, 0xe1caff, 0xffd7a2, 0xffa9ca, 0xf4e6ff])
     .map(hex => new THREE.Color(hex));
   const sample = list => list[Math.floor(Math.random() * list.length)];
   const offset = spread => (Math.random() - 0.5) * spread;
@@ -306,7 +314,7 @@
     uniform float pixelScale, scale, layer, particleZoom, brushActive;
     uniform vec2 screenSize;
     uniform vec3 pink, heart;
-    uniform bool festiveTheme;
+    uniform bool festiveTheme, auroraTheme, realisticTheme;
     uniform sampler2D brush;
     varying vec3 particleColor;
     varying float opacity, style, angle;
@@ -388,9 +396,9 @@
         float delay = h * 0.61 + spec.z * 0.10;
         float gather = smoothstep(delay, delay + 0.25, birth);
         point = mix(origin, position, gather);
-        float curl = (1.0 - gather) * (1.7 + fract(phase) * 0.6) + turn;
+        float curl = (1.0 - gather) * (realisticTheme ? 7.23 : (1.7 + fract(phase) * 0.6)) + turn;
         point.xz = rotation(curl) * point.xz;
-        point.y += 0.24 * sin(gather * 3.1415927);
+        point.y += (realisticTheme ? 0.34 : 0.24) * sin(gather * 3.1415927);
         point.y += motion * gather * 0.042 * sin(time * 1.6 + phase);
         float release = smoothstep(delay, delay + 0.10, birth);
         opacity *= release * mix(0.58, 1.10, gather);
@@ -416,6 +424,16 @@
         vec3 pearl = mix(tint, vec3(1.13, 0.94, 1.04), 0.66 * (0.31 + rim * surface * 0.69));
         vec3 finalShade = mix(vec3(0.25, 0.075, 0.17), pearl, shade);
         finalShade += vec3(0.46, 0.41, 0.45) * (fleck + rim * surface * 0.29);
+        if (themeTint.g > themeTint.r * 1.15) {
+          pinkShade = mix(vec3(0.012, 0.055, 0.031), vec3(0.10, 0.31, 0.17), shade);
+          finalShade = mix(vec3(0.008, 0.035, 0.022), vec3(0.19, 0.43, 0.25), shade);
+          finalShade += vec3(0.12, 0.20, 0.12) * (fleck + rim * surface * 0.29);
+        }
+        if (themeTint.b > themeTint.r * 1.25) {
+          pinkShade = mix(vec3(0.008, 0.035, 0.10), vec3(0.025, 0.22, 0.37), shade);
+          finalShade = mix(vec3(0.006, 0.018, 0.065), vec3(0.055, 0.31, 0.43), shade);
+          finalShade += vec3(0.08, 0.17, 0.23) * (fleck + rim * surface * 0.29);
+        }
         finalShade += vec3(0.40, 0.13, 0.24) * band * mix(0.33, 0.82, rim);
         particleColor = mix(pinkShade, finalShade, colored)
           + vec3(0.82, 0.55, 0.73) * crest * surface * (0.38 + rim * 0.62)
@@ -502,6 +520,12 @@
           float density = position.z;
           particleColor = mix(vec3(0.91, 0.092, 0.31), vec3(1.43, 0.78, 1.06), blush);
           particleColor += vec3(0.21, 0.11, 0.15) * density;
+          if (auroraTheme) {
+            float wave = 0.5 + 0.5 * sin(along * 15.0 + time * 0.62 + phase * 0.35);
+            vec3 aurora = mix(vec3(0.08, 0.95, 0.70), vec3(0.40, 0.34, 1.15), wave);
+            particleColor = aurora * (0.72 + 0.48 * blush);
+            opacity *= 1.12;
+          }
           opacity *= reveal * mix(0.10, 0.94, facing) * (0.65 + 0.45 * pulse) * mix(0.82, 1.36, density);
           size *= (1.0 + 0.30 * leading) * mix(0.73, 1.10, width);
         }
@@ -552,6 +576,10 @@
         float outskirts = 1.0 - 0.56 * smoothstep(2.38, 3.05, distance);
         opacity *= seeded * (0.30 + birth * 0.70) * mix(scatter, 0.98, nearGift) * outskirts;
         particleColor = mix(pink, vec3(1.24, 0.78, 0.94), 0.21 + nearGift * 0.53);
+        if (auroraTheme) {
+          float wave = 0.5 + 0.5 * sin(distance * 2.7 - time * 0.46 + phase);
+          particleColor = mix(vec3(0.04, 0.42, 0.82), vec3(0.20, 0.95, 0.66), wave);
+        }
         if (style > 1.5 && style < 2.5) opacity *= 0.56;
         if (silverScene) {
           float arrival = smoothstep(${silverTime('launch')}, ${silverTime('launch')} + 1.45, elapsed);
@@ -721,7 +749,7 @@
     const material = new THREE.ShaderMaterial({
       uniforms: {
         time: clock, elapsed: intro, scale: pointScale, pixelScale, motion, sceneYaw, screenSize, particleZoom, brush, brushActive,
-        layer: { value: layer }, pink: { value: PINK }, heart: { value: HEART }, themeTint, festiveTheme
+        layer: { value: layer }, pink: { value: PINK }, heart: { value: HEART }, themeTint, festiveTheme, auroraTheme, realisticTheme: { value: realisticTheme }
       },
       vertexShader,
       fragmentShader,
@@ -736,7 +764,163 @@
     return points;
   }
 
-  const branchColor = new THREE.Color(0xfff0f8);
+  const branchColor = new THREE.Color(realisticTheme ? 0x76543a : themeName === 'pine' ? 0xc4e8c9 : 0xfff0f8);
+
+  // A layered evergreen with visible radial boughs, secondary twigs and dense needle sprays.
+  const realisticTree = new THREE.Group();
+  realisticTree.visible = false;
+  realisticTree.position.set(0, TREE_BOTTOM, 0);
+  scene.add(realisticTree);
+  if (realisticTheme) {
+    const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x60432d, roughness: 0.96 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.16, 4.48, 10), trunkMaterial);
+    trunk.position.y = 2.18;
+    realisticTree.add(trunk);
+
+    const deepPine = new THREE.MeshStandardMaterial({ color: 0x082719, roughness: 0.96, side: THREE.DoubleSide });
+    const midPine = new THREE.MeshStandardMaterial({ color: 0x10452a, roughness: 0.92, side: THREE.DoubleSide });
+    const lightPine = new THREE.MeshStandardMaterial({ color: 0x23633a, roughness: 0.88, side: THREE.DoubleSide });
+    const tiers = [
+      { y: 0.08, h: 1.34, r: 2.12, branches: 34 },
+      { y: 0.62, h: 1.28, r: 1.88, branches: 32 },
+      { y: 1.20, h: 1.20, r: 1.60, branches: 30 },
+      { y: 1.78, h: 1.12, r: 1.32, branches: 28 },
+      { y: 2.34, h: 1.02, r: 1.02, branches: 26 },
+      { y: 2.88, h: 0.92, r: 0.74, branches: 22 },
+      { y: 3.38, h: 0.82, r: 0.48, branches: 18 }
+    ];
+
+    // Dark, irregular inner foliage gives the tree volume without a smooth cone silhouette.
+    tiers.forEach((tier, index) => {
+      const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(tier.r * 0.72, tier.h * 0.78, 13, 2, false),
+        index % 3 === 0 ? deepPine : index % 3 === 1 ? midPine : lightPine
+      );
+      crown.position.y = tier.y + tier.h * 0.43;
+      crown.rotation.y = index * 0.37;
+      realisticTree.add(crown);
+    });
+
+    const branchGeometry = new THREE.CylinderGeometry(0.009, 0.045, 1, 5, 1);
+    const branchMaterial = new THREE.MeshStandardMaterial({ color: 0x315b36, roughness: 0.92 });
+    const branchCount = tiers.reduce((sum, tier) => sum + tier.branches, 0);
+    const branches = new THREE.InstancedMesh(branchGeometry, branchMaterial, branchCount);
+    const twigGeometry = new THREE.CylinderGeometry(0.006, 0.022, 1, 4, 1);
+    const twigMaterial = new THREE.MeshStandardMaterial({ color: 0x285333, roughness: 0.94 });
+    const twigCount = branchCount * 5;
+    const twigs = new THREE.InstancedMesh(twigGeometry, twigMaterial, twigCount);
+    const needleGeometry = new THREE.ConeGeometry(0.015, 0.29, 4, 1);
+    needleGeometry.translate(0, 0.135, 0);
+    const needleMaterial = new THREE.MeshStandardMaterial({ color: 0x1b6338, roughness: 0.88 });
+    const needleCount = count(5400, 2700);
+    const needles = new THREE.InstancedMesh(needleGeometry, needleMaterial, needleCount);
+    const dummy = new THREE.Object3D();
+    const up = new THREE.Vector3(0, 1, 0);
+    const temp = new THREE.Vector3();
+    let branchIndex = 0, twigIndex = 0, needleIndex = 0;
+
+    function placeSegment(mesh, index, from, to, thickness) {
+      temp.subVectors(to, from);
+      dummy.position.copy(from).add(to).multiplyScalar(0.5);
+      dummy.quaternion.setFromUnitVectors(up, temp.clone().normalize());
+      dummy.scale.set(thickness, temp.length(), thickness);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
+    }
+
+    for (let t = 0; t < tiers.length; t++) {
+      const tier = tiers[t];
+      for (let b = 0; b < tier.branches; b++) {
+        const angle = (b / tier.branches) * TAU + t * 0.31 + offset(0.08);
+        const y = tier.y + tier.h * (0.24 + Math.random() * 0.25);
+        const root = new THREE.Vector3(Math.cos(angle) * 0.10, y, Math.sin(angle) * 0.10);
+        const length = tier.r * (0.83 + Math.random() * 0.15);
+        const droop = 0.20 + Math.random() * 0.18;
+        const tip = new THREE.Vector3(Math.cos(angle) * length, y - droop, Math.sin(angle) * length);
+        placeSegment(branches, branchIndex++, root, tip, 1);
+
+        // Three upward/outward secondary sprays make each bough visibly layered.
+        for (let s = 0; s < 5; s++) {
+          const f = 0.24 + s * 0.145;
+          const base = root.clone().lerp(tip, f);
+          const side = (s - 2) * 0.14;
+          const twigAngle = angle + side;
+          const twigTip = base.clone().add(new THREE.Vector3(
+            Math.cos(twigAngle) * tier.r * (0.17 + Math.random() * 0.07),
+            0.08 + Math.random() * 0.09,
+            Math.sin(twigAngle) * tier.r * (0.17 + Math.random() * 0.07)
+          ));
+          placeSegment(twigs, twigIndex++, base, twigTip, 0.72);
+
+          for (let k = 0; k < Math.ceil(needleCount / (branchCount * 5)); k++) {
+            if (needleIndex >= needleCount) break;
+            const fanAngle = twigAngle + offset(1.05);
+            const direction = new THREE.Vector3(
+              Math.cos(fanAngle) * (0.78 + Math.random() * 0.34),
+              -0.12 + Math.random() * 0.42,
+              Math.sin(fanAngle) * (0.78 + Math.random() * 0.34)
+            ).normalize();
+            const at = base.clone().lerp(twigTip, 0.22 + Math.random() * 0.92);
+            at.addScaledVector(direction, Math.random() * 0.055);
+            dummy.position.copy(at);
+            dummy.quaternion.setFromUnitVectors(up, direction);
+            const scale = 0.58 + Math.random() * 0.62;
+            dummy.scale.set(scale, scale, scale);
+            dummy.updateMatrix();
+            needles.setMatrixAt(needleIndex++, dummy.matrix);
+          }
+        }
+      }
+    }
+    branches.count = branchIndex;
+    twigs.count = twigIndex;
+    needles.count = needleIndex;
+    branches.instanceMatrix.needsUpdate = true;
+    twigs.instanceMatrix.needsUpdate = true;
+    needles.instanceMatrix.needsUpdate = true;
+    realisticTree.add(branches, twigs, needles);
+
+    const ornamentMaterials = [
+      new THREE.MeshStandardMaterial({ color: 0xb51f32, metalness: 0.68, roughness: 0.23, emissive: 0x31050a }),
+      new THREE.MeshStandardMaterial({ color: 0xe9bd73, metalness: 0.82, roughness: 0.19, emissive: 0x39220a }),
+      new THREE.MeshStandardMaterial({ color: 0xffe7bd, metalness: 0.46, roughness: 0.22, emissive: 0x39220a })
+    ];
+    const baubleGeometry = new THREE.SphereGeometry(0.083, 14, 12);
+    for (let i = 0; i < 68; i++) {
+      const tier = tiers[Math.floor(Math.random() * tiers.length)];
+      const angle = i * 2.399963 + 0.4;
+      const radius = tier.r * (0.78 + Math.random() * 0.17);
+      const bauble = new THREE.Mesh(baubleGeometry, ornamentMaterials[i % ornamentMaterials.length]);
+      bauble.position.set(Math.cos(angle) * radius, tier.y + 0.28 + Math.random() * tier.h * 0.36, Math.sin(angle) * radius);
+      realisticTree.add(bauble);
+    }
+
+    // A small number of warm pin lights sit between the ornaments.
+    const lightGeometry = new THREE.SphereGeometry(0.035, 8, 8);
+    const lightMaterial = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+    for (let i = 0; i < 42; i++) {
+      const tier = tiers[i % tiers.length];
+      const angle = i * 2.399963;
+      const radius = tier.r * (0.68 + (i % 4) * 0.07);
+      const lamp = new THREE.Mesh(lightGeometry, lightMaterial);
+      lamp.position.set(Math.cos(angle) * radius, tier.y + 0.18 + (i % 5) * 0.12, Math.sin(angle) * radius);
+      realisticTree.add(lamp);
+    }
+
+    const leaderShoot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.065, 0.96, 7),
+      branchMaterial
+    );
+    leaderShoot.position.y = 4.25;
+    realisticTree.add(leaderShoot);
+
+    const star = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.25, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.72 })
+    );
+    star.position.y = 4.83;
+    realisticTree.add(star);
+  }
 
   const meteor = nonHeartTemplate ? null : addLayer(1, 610, i => {
     if (i < 4) {
@@ -755,9 +939,9 @@
 
   const body = fireworks ? null : addLayer(2, count(42000, 23000), () => {
     const roll = Math.random();
-    const rim = roll < 0.31;
-    const needle = roll >= 0.31 && roll < 0.47;
-    const glint = roll > 0.985;
+    const rim = realisticTheme ? roll < 0.28 : roll < 0.31;
+    const needle = realisticTheme ? roll >= 0.28 && roll < 0.76 : roll >= 0.31 && roll < 0.47;
+    const glint = roll > (realisticTheme ? 0.992 : 0.985);
     const haze = roll > 0.965 && !glint;
     const angle = Math.random() * TAU;
     const tier = Math.floor(Math.pow(Math.random(), 1.42) * BRANCH_TIERS);
@@ -774,7 +958,7 @@
     const radius = Math.max(0.025, shell * volume + offset(rim ? 0.09 : 0.21));
     const startAngle = angle + offset(1.55);
     const startRadius = (0.38 + Math.sqrt(Math.random()) * 2.1) * (0.7 + height * 0.3);
-    const colored = glint || Math.random() < 0.14;
+    const colored = glint || Math.random() < (realisticTheme ? 0.055 : 0.14);
     const branchSweep = rim ? (0.08 + 0.035 * (1 - height)) * Math.sin(angle + tier * 0.68) : 0;
     return {
       point: [Math.cos(angle) * radius,
@@ -782,9 +966,10 @@
         Math.sin(angle) * radius],
       origin: [Math.cos(startAngle) * startRadius, 0.13 + Math.random() * 0.30,
         Math.sin(startAngle) * startRadius],
-      color: colored ? sample(ornaments) : rim && Math.random() < 0.53 ? branchColor : sample(leaves),
+      color: colored ? sample(ornaments) : rim && Math.random() < (realisticTheme ? 0.74 : 0.53) ? branchColor : sample(leaves),
       size: glint ? 8.0 + Math.random() * 10 : haze ? 13 + Math.random() * 10
-        : rim ? 2.05 + Math.random() * 2.45 : 1.36 + Math.pow(Math.random(), 1.5) * 3.2,
+        : needle ? (realisticTheme ? 2.8 + Math.random() * 3.8 : 2.05 + Math.random() * 2.45)
+          : rim ? 2.05 + Math.random() * 2.45 : 1.36 + Math.pow(Math.random(), 1.5) * 3.2,
       style: glint ? 3 : haze ? 2 : needle ? 1 : 0
     };
   });
@@ -1460,6 +1645,46 @@
   giftGlow.position.set(0, 0.48, IMPACT_Z);
   scene.add(giftGlow);
   gift.traverse(object => object.layers.set(1));
+  // Gift-box surfaces break into warm, independent light particles after the lid opens.
+  for (const material of [wrapping, lining, satin]) {
+    material.transparent = true;
+    material.depthWrite = false;
+  }
+  const giftBurstCount = realisticTheme ? count(1100, 620) : count(760, 420);
+  const giftBurstGeometry = new THREE.BufferGeometry();
+  const giftBurstPositions = new Float32Array(giftBurstCount * 3);
+  const giftBurstColors = new Float32Array(giftBurstCount * 3);
+  const giftBurstOrigins = [];
+  const giftBurstVelocities = [];
+  const giftBurstPalette = (realisticTheme
+    ? [0x2b7545, 0x55a86a, 0xffd06f, 0xb51f32, 0xfff0d0]
+    : [0xffd6e8, 0xfff1f6, 0xf6c66f, 0xffffff, 0xe58ab5]).map(color => new THREE.Color(color));
+  for (let i = 0; i < giftBurstCount; i++) {
+    const face = Math.floor(Math.random() * 6);
+    const x = offset(0.82), y = 0.06 + Math.random() * 0.62, z = offset(0.82);
+    const point = face === 0 ? [x, 0.68, z] : face === 1 ? [x, 0.03, z]
+      : face === 2 ? [0.41, y, z] : face === 3 ? [-0.41, y, z]
+      : face === 4 ? [x, y, 0.41] : [x, y, -0.41];
+    giftBurstOrigins.push(new THREE.Vector3(...point));
+    const direction = new THREE.Vector3(point[0] + offset(0.35), 0.45 + Math.random(), point[2] + offset(0.35)).normalize();
+    giftBurstVelocities.push(direction.multiplyScalar(0.55 + Math.random() * 1.65));
+    const color = giftBurstPalette[Math.floor(Math.random() * giftBurstPalette.length)];
+    giftBurstColors.set([color.r, color.g, color.b], i * 3);
+  }
+  giftBurstGeometry.setAttribute('position', new THREE.BufferAttribute(giftBurstPositions, 3));
+  giftBurstGeometry.setAttribute('color', new THREE.BufferAttribute(giftBurstColors, 3));
+  const giftBurstMaterial = new THREE.PointsMaterial({
+    size: 0.052, vertexColors: true, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+  });
+  const giftBurst = new THREE.Points(giftBurstGeometry, giftBurstMaterial);
+  giftBurst.frustumCulled = false;
+  giftBurst.layers.set(1);
+  giftBurst.visible = false;
+  scene.add(giftBurst);
+  let giftBurstStarted = false;
+  let giftBurstWorldOrigins = [];
+  let giftBurstWorldVelocities = [];
   scene.traverse(object => {
     if (object.isLight) object.layers.enable(1);
   });
@@ -1538,13 +1763,54 @@
     const glowFade = smooth(elapsed, START + 0.34, START + 1.21);
     const settle = smooth(elapsed, START + 0.88, IMPACT - 0.38);
     const entrance = smooth(elapsed, 0, 0.38);
-    gift.visible = entrance > 0.001;
+    const dissolveStart = START + 0.22;
+    const dissolveEnd = START + 1.52;
+    const dissolve = smooth(elapsed, dissolveStart, dissolveEnd);
+    gift.visible = entrance > 0.001 && dissolve < 0.985;
     gift.scale.setScalar(entrance * THREE.MathUtils.lerp(1, 0.53, settle));
     lid.rotation.x = -open * 1.82;
     gift.rotation.y = -0.29 - sceneYaw.value;
     wrapping.color.lerpColors(initialWrapping, restingWrapping, settle);
     satin.color.lerpColors(initialSatin, restingSatin, settle);
+    wrapping.opacity = lining.opacity = satin.opacity = 1 - dissolve;
     giftGlow.intensity = 2.8 * open * (1 - glowFade) + 0.05 * settle;
+    if (elapsed >= dissolveStart) {
+      if (!giftBurstStarted) {
+        gift.updateMatrixWorld(true);
+        giftBurstWorldOrigins = giftBurstOrigins.map(point => point.clone().applyMatrix4(gift.matrixWorld));
+        giftBurstWorldVelocities = giftBurstVelocities.map(velocity =>
+          velocity.clone().applyQuaternion(gift.quaternion).multiplyScalar(gift.scale.x));
+        giftBurstStarted = true;
+      }
+      const burstDuration = realisticTheme ? GATHER_END - dissolveStart : dissolveEnd - dissolveStart;
+      const age = THREE.MathUtils.clamp((elapsed - dissolveStart) / burstDuration, 0, 1);
+      const positions = giftBurstGeometry.attributes.position.array;
+      for (let i = 0; i < giftBurstCount; i++) {
+        const origin = giftBurstWorldOrigins[i];
+        const velocity = giftBurstWorldVelocities[i];
+        const j = i * 3;
+        if (realisticTheme) {
+          // Green, red and gold particles orbit the emerging tree, then rain down to the floor.
+          const startRadius = Math.hypot(origin.x, origin.z);
+          const startAngle = Math.atan2(origin.z, origin.x);
+          const orbit = THREE.MathUtils.smoothstep(age, 0, 0.55);
+          const angle = startAngle + orbit * TAU * 1.12 + (i % 19) * 0.018;
+          const radius = startRadius + 1.68 * Math.sin(Math.PI * age);
+          positions[j] = Math.cos(angle) * radius;
+          positions[j + 1] = origin.y + 2.02 * Math.sin(Math.PI * age) - 0.22 * age;
+          positions[j + 2] = Math.sin(angle) * radius;
+        } else {
+          const t = age * (0.92 + (i % 13) * 0.012);
+          positions[j] = origin.x + velocity.x * t;
+          positions[j + 1] = origin.y + velocity.y * t - 0.42 * t * t;
+          positions[j + 2] = origin.z + velocity.z * t;
+        }
+      }
+      giftBurstGeometry.attributes.position.needsUpdate = true;
+      giftBurstMaterial.opacity = realisticTheme ? (1 - THREE.MathUtils.smoothstep(age, 0.72, 1)) * 0.94 : (1 - age) * 0.94;
+      giftBurstMaterial.size = 0.025 + (1 - age) * 0.035;
+      giftBurst.visible = age < 1;
+    } else giftBurst.visible = false;
   }
 
   function animateHeartPhotos(elapsed) {
@@ -1673,6 +1939,12 @@
       return;
     }
     animateGift(elapsed);
+    if (realisticTheme) {
+      const treeReveal = THREE.MathUtils.smoothstep(elapsed, GATHER_START + 0.12, GATHER_END + 0.30);
+      realisticTree.visible = treeReveal > 0.001;
+      realisticTree.scale.setScalar(Math.max(0.001, treeReveal));
+      realisticTree.rotation.y = sceneYaw.value * 0.16;
+    }
     if (heartPhotos.length) animateHeartPhotos(elapsed);
     meteor.visible = elapsed >= START && elapsed < IMPACT + 0.36;
     impact.visible = elapsed >= IMPACT && elapsed < IMPACT + 1.1;
