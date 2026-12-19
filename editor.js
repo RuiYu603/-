@@ -53,7 +53,7 @@
   hidePanel.addEventListener('click', () => setPanel(false));
 
   function showTemplateOptions() {
-    themes.hidden = themes.disabled = template.value !== 'heart';
+    themes.hidden = themes.disabled = !['heart', 'silverheart'].includes(template.value);
     silverOptions.hidden = template.value !== 'silver';
     fireworksOptions.hidden = template.value !== 'fireworks';
     starlightOptions.hidden = template.value !== 'starlight';
