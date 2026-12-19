@@ -1110,7 +1110,7 @@
     realisticTree.add(leaderShoot);
 
     // The heart animation is the topper in the gift-and-heart template, so do not add a competing tree star.
-    if (!silver && template !== 'heart' && template !== 'starlight') {
+    if (!silver && !realisticTheme && template !== 'heart' && template !== 'starlight') {
       const star = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.25, 1),
         new THREE.MeshStandardMaterial({ color: 0xffd06f, metalness: 0.78, roughness: 0.18, emissive: 0x8b4d08, emissiveIntensity: 0.72 })
@@ -2112,7 +2112,7 @@
     sceneYaw.value = noelInput.yaw * 0.73 + 0.27 * Math.sin(clock.value * 0.30);
     const wallElapsed = motion.value ? clock.value : ready;
     if (silverHeartIntro) silverHeartIntro.update(wallElapsed, sceneYaw.value, motion.value, clock.value);
-    intro.value = silverHeart ? Math.max(0, wallElapsed - 5.80) : wallElapsed;
+    intro.value = silverHeart ? Math.max(0, wallElapsed - 5.15) : wallElapsed;
     const elapsed = intro.value;
     if (fireworks || Math.abs(appliedZoom - noelInput.zoom) > 0.0001 ||
         Math.abs(appliedPitch - noelInput.pitch) > 0.0001) updateCamera();
