@@ -383,8 +383,7 @@
     const file = new Blob([html], { type: 'text/html;charset=utf-8' });
     const blob = await upload('shares/noel-' + Date.now() + '.html', file, {
       access: 'public',
-      handleUploadUrl: '/api/share-upload',
-      addRandomSuffix: true
+      handleUploadUrl: '/api/share-upload'
     });
     return blob.url;
   }
