@@ -328,6 +328,49 @@ const noelSilver = (() => {
 
     const starPoint = new THREE.Vector3();
     const takeoff = new THREE.Vector3();
+
+    // Two physical-looking water rings: each impact expands, thins and fades.
+    const impactWaves = introOnly ? contacts.map((contact, index) => {
+      const material = new THREE.MeshBasicMaterial({
+        color: index === 0 ? 0xc9e8ff : 0xf0f7ff,
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+        depthWrite: false, side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.012, 8, 112), material);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.set(contact.x, 0.055 + index * 0.003, contact.z);
+      mesh.renderOrder = 9;
+      scene.add(mesh);
+      return { mesh, material, time: contact.time, index };
+    }) : [];
+
+    // A compact burst that expands from the second impact, then curls inward
+    // toward the gift's eventual position. It visually motivates the gift reveal.
+    const burstCount = introOnly ? 420 : 0;
+    const burstPositions = new Float32Array(burstCount * 3);
+    const burstDirections = [];
+    const burstSeeds = new Float32Array(burstCount);
+    for (let i = 0; i < burstCount; i++) {
+      const angle = Math.random() * TAU;
+      const elevation = (Math.random() - 0.5) * 1.35;
+      const direction = new THREE.Vector3(
+        Math.cos(angle) * Math.cos(elevation),
+        Math.sin(elevation),
+        Math.sin(angle) * Math.cos(elevation)
+      ).normalize();
+      burstDirections.push(direction);
+      burstSeeds[i] = Math.random() * TAU;
+    }
+    const burstGeometry = new THREE.BufferGeometry();
+    burstGeometry.setAttribute('position', new THREE.BufferAttribute(burstPositions, 3));
+    const burstMaterial = new THREE.PointsMaterial({
+      color: 0xd9efff, size: 0.034, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+    });
+    const burst = new THREE.Points(burstGeometry, burstMaterial);
+    burst.frustumCulled = false;
+    burst.renderOrder = 12;
+    if (introOnly) scene.add(burst);
     function update(elapsed, yaw, motion, time) {
       if (!introOnly) for (let i = 0; i < aurora.length; i++) {
         aurora[i].visible = elapsed > 0.35;
@@ -371,9 +414,51 @@ const noelSilver = (() => {
       starPoint.y -= 0.062 * hit;
       star.position.copy(starPoint);
       if (introOnly) {
-        const fade = 1 - smoothstep(elapsed, 2.05, 2.48);
+        const fade = 1 - smoothstep(elapsed, 2.34, 2.72);
         star.visible = fade > 0.005;
-        star.scale.setScalar(0.275 * fade);
+        star.scale.setScalar(0.275 * (1 + 0.10 * Math.sin(elapsed * 34) * (1 - smoothstep(elapsed, 1.68, 2.10))) * fade);
+
+        impactWaves.forEach(({ mesh, material, time: hitTime, index }) => {
+          const age = elapsed - hitTime;
+          const active = smoothstep(age, 0.015, 0.13) * (1 - smoothstep(age, 0.62, 1.02));
+          const radius = 0.46 + Math.max(0, age) * (1.38 + index * 0.16);
+          mesh.visible = age > 0 && active > 0.002;
+          mesh.scale.set(radius / 0.42, radius / 0.42, 1);
+          material.opacity = 0.76 * active;
+        });
+
+        const burstAge = elapsed - 1.78;
+        const burstIn = smoothstep(burstAge, 0.0, 0.13);
+        const burstOut = 1 - smoothstep(burstAge, 0.44, 0.82);
+        const burstAlpha = burstIn * burstOut;
+        const second = contacts[1];
+        const target = new THREE.Vector3(0, 0.42, 0.10);
+        for (let i = 0; i < burstCount; i++) {
+          const direction = burstDirections[i];
+          const seed = burstSeeds[i];
+          const spread = 0.18 + 1.10 * smoothstep(burstAge, 0.02, 0.25);
+          const curl = smoothstep(burstAge, 0.24, 0.78);
+          const radius = spread * (0.62 + (i % 13) / 22);
+          const start = new THREE.Vector3(
+            second.x + direction.x * radius,
+            0.30 + direction.y * radius,
+            second.z + direction.z * radius
+          );
+          const swirl = new THREE.Vector3(
+            Math.cos(seed + burstAge * 8.0) * 0.10,
+            Math.sin(seed + burstAge * 5.0) * 0.07,
+            Math.sin(seed + burstAge * 8.0) * 0.10
+          );
+          const point = start.lerp(target.clone().add(swirl), curl);
+          const j = i * 3;
+          burstPositions[j] = point.x;
+          burstPositions[j + 1] = point.y;
+          burstPositions[j + 2] = point.z;
+        }
+        burstGeometry.attributes.position.needsUpdate = true;
+        burst.visible = burstAlpha > 0.005;
+        burstMaterial.opacity = 0.94 * burstAlpha;
+        burstMaterial.size = 0.026 + 0.018 * burstIn;
       }
       star.rotation.set(0.12 * Math.sin(time * 2.5) * motion,
         -yaw + motion * (1 - settled) * Math.sin(elapsed * 4.1) * 0.62,
@@ -388,7 +473,10 @@ const noelSilver = (() => {
         : 0.40 + 0.42 * settled + hit * 0.80
           + 0.26 * motion * Math.exp(-Math.pow((elapsed - timing.summit - 0.24) * 2.4, 2));
       if (introOnly) {
-        flare.visible = elapsed < 2.46;
+        const flash = Math.exp(-Math.pow((elapsed - 1.82) * 10.5, 2));
+        flare.material.uniforms.intensity.value += flash * 1.8;
+        flare.scale.setScalar(1.15 + flash * 1.25);
+        flare.visible = elapsed < 2.82;
         return;
       }
 
