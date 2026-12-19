@@ -1252,7 +1252,7 @@
   });
 
   const tipColors = [0xf478b2, 0xffbadb, 0xffe2ef, 0xfff5fa].map(hex => new THREE.Color(hex));
-  const tipLight = nonHeartTemplate ? null : addLayer(9, tipColors.length, i => ({
+  const tipLight = null; // Remove the decorative glowing orb at the tree apex.
     point: [0, TIP_LIGHT_Y, 0],
     color: tipColors[i],
     size: [95, 52, 23, 11][i],
@@ -2120,7 +2120,7 @@
     sceneYaw.value = noelInput.yaw * 0.73 + 0.27 * Math.sin(clock.value * 0.30);
     const wallElapsed = motion.value ? clock.value : ready;
     if (silverHeartIntro) silverHeartIntro.update(wallElapsed, sceneYaw.value, motion.value, clock.value);
-    intro.value = silverHeart ? Math.max(0, wallElapsed - 2.45) : wallElapsed;
+    intro.value = silverHeart ? Math.max(0, wallElapsed - 2.18) : wallElapsed;
     const elapsed = intro.value;
     if (fireworks || Math.abs(appliedZoom - noelInput.zoom) > 0.0001 ||
         Math.abs(appliedPitch - noelInput.pitch) > 0.0001) updateCamera();
@@ -2190,7 +2190,7 @@
     floor.visible = elapsed >= STORM_START;
     ribbon.visible = elapsed >= COLORS_END;
     heart.visible = elapsed >= RIBBON_END;
-    tipLight.visible = heart.visible;
+    if (tipLight) tipLight.visible = heart.visible;
     cometCore.visible = meteor.visible;
     renderLights();
   }
