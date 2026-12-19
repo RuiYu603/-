@@ -242,7 +242,7 @@ const noelSilver = (() => {
     return mesh;
   }
 
-  function create(scene, camera, bottom, top) {
+  function create(scene, camera, bottom, top, introOnly = false) {
     const star = makeStar();
     const flare = makeFlare();
     const aurora = [
@@ -258,7 +258,7 @@ const noelSilver = (() => {
     aurora[2].position.set(0.05, 3.36, -3.42);
     aurora[2].rotation.z = -0.12;
     aurora[2].scale.set(0.82, 0.94, 1);
-    aurora.forEach(mesh => scene.add(mesh));
+    if (!introOnly) aurora.forEach(mesh => scene.add(mesh));
 
     const snowCount = 520;
     const snowPositions = new Float32Array(snowCount * 3);
@@ -303,7 +303,7 @@ const noelSilver = (() => {
     const snow = new THREE.Points(snowGeometry, snowMaterial);
     snow.frustumCulled = false;
     snow.renderOrder = 4;
-    scene.add(snow);
+    if (!introOnly) scene.add(snow);
 
     star.renderOrder = 10;
     flare.renderOrder = 11;
@@ -316,7 +316,7 @@ const noelSilver = (() => {
     const photoSlots = [3, 10, 15, 16, 21, 28];
     const hook = new THREE.LineBasicMaterial({ color: 0xc6a46b });
     const strand = [new THREE.Vector3(0, 0.085, 0), new THREE.Vector3(0, 0, 0)];
-    const decorations = Array.from({ length: 32 }, (_, i) => {
+    const decorations = introOnly ? [] : Array.from({ length: 32 }, (_, i) => {
       const photo = photos[photoSlots.indexOf(i)];
       const item = photo ? makeFrame(photo) : i % 5 === 2 ? makeBell() : i % 7 === 4 ? makeSnowflake() : makeBulb(i);
       const angle = i * 1.618;
@@ -329,15 +329,20 @@ const noelSilver = (() => {
     const starPoint = new THREE.Vector3();
     const takeoff = new THREE.Vector3();
     function update(elapsed, yaw, motion, time) {
-      for (let i = 0; i < aurora.length; i++) {
+      if (!introOnly) for (let i = 0; i < aurora.length; i++) {
         aurora[i].visible = elapsed > 0.35;
         aurora[i].material.uniforms.time.value = time;
         aurora[i].material.uniforms.strength.value = (0.72 + 0.28 * Math.sin(time * 0.38 + i * 1.7)) * (0.78 + 0.22 * smoothstep(elapsed, 0.7, 3.0));
       }
-      snow.visible = elapsed > 0.15;
-      snowMaterial.uniforms.time.value = time;
-      snowMaterial.uniforms.motion.value = motion;
-      if (elapsed < timing.launch) {
+      if (!introOnly) {
+        snow.visible = elapsed > 0.15;
+        snowMaterial.uniforms.time.value = time;
+        snowMaterial.uniforms.motion.value = motion;
+      }
+      if (introOnly && elapsed >= contacts[1].time) {
+        const settle = smoothstep(elapsed, contacts[1].time, contacts[1].time + 0.18);
+        starPoint.set(contacts[1].x, 0.27 + 0.028 * (1 - settle), contacts[1].z);
+      } else if (elapsed < timing.launch) {
         const [first, second] = contacts;
         if (elapsed < first.time) {
           const t = elapsed / first.time;
@@ -365,16 +370,27 @@ const noelSilver = (() => {
       const hit = firstBounce + secondBounce;
       starPoint.y -= 0.062 * hit;
       star.position.copy(starPoint);
+      if (introOnly) {
+        const fade = 1 - smoothstep(elapsed, 2.05, 2.48);
+        star.visible = fade > 0.005;
+        star.scale.setScalar(0.275 * fade);
+      }
       star.rotation.set(0.12 * Math.sin(time * 2.5) * motion,
         -yaw + motion * (1 - settled) * Math.sin(elapsed * 4.1) * 0.62,
         motion * (1 - settled) * (0.42 * Math.sin(elapsed * 5.7) + elapsed * 1.72));
-      star.scale.set(0.275 + hit * 0.037, 0.275 - hit * 0.055, 0.275);
+      if (!introOnly) star.scale.set(0.275 + hit * 0.037, 0.275 - hit * 0.055, 0.275);
       flare.position.copy(starPoint);
       flare.quaternion.copy(camera.quaternion);
       flare.scale.setScalar(lerp(0.74, 1.42, settled));
       flare.material.uniforms.settled.value = settled;
-      flare.material.uniforms.intensity.value = 0.40 + 0.42 * settled + hit * 0.80
-        + 0.26 * motion * Math.exp(-Math.pow((elapsed - timing.summit - 0.24) * 2.4, 2));
+      flare.material.uniforms.intensity.value = introOnly
+        ? (0.32 + hit * 0.78) * (1 - smoothstep(elapsed, 1.92, 2.40))
+        : 0.40 + 0.42 * settled + hit * 0.80
+          + 0.26 * motion * Math.exp(-Math.pow((elapsed - timing.summit - 0.24) * 2.4, 2));
+      if (introOnly) {
+        flare.visible = elapsed < 2.46;
+        return;
+      }
 
       const reveal = (elapsed - timing.decorate) / (timing.decorateEnd - timing.decorate);
       for (const { holder, item, angle, photo, height } of decorations) {
